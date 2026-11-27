@@ -4,10 +4,6 @@ package com.melo.music.ui
 import android.Manifest
 import android.content.Context
 import android.content.res.Configuration
-import android.hardware.Sensor
-import android.hardware.SensorEvent
-import android.hardware.SensorEventListener
-import android.hardware.SensorManager
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -396,24 +392,6 @@ internal fun AccountTab(
         // Профиль (Hero Card) — для вошедших и для гостей.
         if (com.melo.music.auth.AuthManager.loggedIn) {
             ProfileHeaderCard()
-            val uid = com.melo.music.auth.AuthManager.userId
-            val clipboard = LocalClipboardManager.current
-            if (uid != null) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        "ID: $uid (тап — копировать)",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.5f),
-                        maxLines = 1,
-                        modifier = Modifier
-                            .weight(1f)
-                            .clickable { clipboard.setText(AnnotatedString(uid)) },
-                    )
-                }
-            }
         } else {
             // Bento Hero карточка для Гостя (в едином стиле темы приложения)
             Surface(
@@ -516,7 +494,7 @@ internal fun AccountTab(
                         color = cs.onSurface,
                     )
                     Text(
-                        "В Избранном",
+                        "Любимое",
                         style = MaterialTheme.typography.bodySmall,
                         color = cs.onSurfaceVariant,
                         maxLines = 1,

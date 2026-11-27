@@ -4,10 +4,6 @@ package com.melo.music.ui
 import android.Manifest
 import android.content.Context
 import android.content.res.Configuration
-import android.hardware.Sensor
-import android.hardware.SensorEvent
-import android.hardware.SensorEventListener
-import android.hardware.SensorManager
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -807,7 +803,6 @@ internal fun AlbumCard(
     Surface(
         shape = RoundedCornerShape(22.dp),
         color = cardTint,
-        border = BorderStroke(1.dp, if (isDark) Color.White.copy(alpha = 0.08f) else cs.outlineVariant.copy(alpha = 0.35f)),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column {
@@ -942,12 +937,10 @@ internal fun ArtistTrackTile(
     val cs = MaterialTheme.colorScheme
     val isDark = cs.background.luminance() < 0.5f
     val white = if (isDark) Color.White else cs.onSurface
-    val cardBg = if (isDark) Color.White.copy(alpha = 0.05f) else cs.surfaceContainerLow
-    val cardBorder = if (isDark) Color.White.copy(alpha = 0.06f) else cs.outlineVariant.copy(alpha = 0.35f)
+    val cardBg = if (isDark) cs.surfaceContainer else cs.surfaceContainerLow
     Surface(
         shape = RoundedCornerShape(18.dp),
         color = if (playing) accent.copy(alpha = 0.18f) else cardBg,
-        border = BorderStroke(1.dp, if (playing) accent.copy(alpha = 0.40f) else cardBorder),
         modifier = modifier
             .clip(RoundedCornerShape(18.dp))
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)

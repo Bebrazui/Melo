@@ -4,10 +4,6 @@ package com.melo.music.ui
 import android.Manifest
 import android.content.Context
 import android.content.res.Configuration
-import android.hardware.Sensor
-import android.hardware.SensorEvent
-import android.hardware.SensorEventListener
-import android.hardware.SensorManager
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -461,10 +457,10 @@ internal fun AudioFxBottomSheet(
             Spacer(Modifier.height(16.dp))
 
             // 1. Басс-буст (Monster Bass Boost)
+            // 1. Усиление басов (Bass Boost)
             Surface(
                 shape = RoundedCornerShape(20.dp),
-                color = if (isDark) Color.White.copy(alpha = 0.05f) else cs.surfaceContainerLow,
-                border = BorderStroke(1.dp, if (isDark) Color.White.copy(alpha = 0.08f) else cs.outlineVariant.copy(alpha = 0.35f)),
+                color = if (isDark) cs.surfaceContainer else cs.surfaceContainerLow,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(
@@ -480,13 +476,13 @@ internal fun AudioFxBottomSheet(
                     Spacer(Modifier.width(14.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            "Басс буст (Bass Boost)",
+                            "Бас-буст",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = titleColor,
                         )
                         Text(
-                            "Глубокий суб-бас и плотный аналоговый панч",
+                            "Усиление низких частот",
                             style = MaterialTheme.typography.bodySmall,
                             color = subColor,
                         )
@@ -503,17 +499,16 @@ internal fun AudioFxBottomSheet(
 
             Spacer(Modifier.height(14.dp))
 
-            // 2. Искусственное ухудшение качества (Дешёвый микрофон / Lo-Fi запись)
+            // 2. Искусственное ухудшение качества (Lo-Fi запись)
             Surface(
                 shape = RoundedCornerShape(20.dp),
-                color = if (isDark) Color.White.copy(alpha = 0.05f) else cs.surfaceContainerLow,
-                border = BorderStroke(1.dp, if (isDark) Color.White.copy(alpha = 0.08f) else cs.outlineVariant.copy(alpha = 0.35f)),
+                color = if (isDark) cs.surfaceContainer else cs.surfaceContainerLow,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            "Дешёвый микрофон (Lo-Fi)",
+                            "Lo-Fi",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = titleColor,
@@ -528,7 +523,7 @@ internal fun AudioFxBottomSheet(
                     }
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "Эффект древней записи на дешёвый микрофон, диктофон или кассетник с узким диапазоном и тёплым перегрузом",
+                        "Винтажный эффект сжатия и среза частот",
                         style = MaterialTheme.typography.bodySmall,
                         color = subColor,
                     )
@@ -547,14 +542,13 @@ internal fun AudioFxBottomSheet(
             // 3. Изменение тональности (Pitch Shift)
             Surface(
                 shape = RoundedCornerShape(20.dp),
-                color = if (isDark) Color.White.copy(alpha = 0.05f) else cs.surfaceContainerLow,
-                border = BorderStroke(1.dp, if (isDark) Color.White.copy(alpha = 0.08f) else cs.outlineVariant.copy(alpha = 0.35f)),
+                color = if (isDark) cs.surfaceContainer else cs.surfaceContainerLow,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            "Смещение тональности (Pitch)",
+                            "Тональность",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = titleColor,
@@ -570,7 +564,7 @@ internal fun AudioFxBottomSheet(
                     }
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "Сдвигает высоту голоса и мелодии без изменения скорости",
+                        "Сдвиг высоты звука без изменения темпа",
                         style = MaterialTheme.typography.bodySmall,
                         color = subColor,
                     )
@@ -590,8 +584,7 @@ internal fun AudioFxBottomSheet(
             // 4. Рандомное смещение нот (Random Note Shifter)
             Surface(
                 shape = RoundedCornerShape(20.dp),
-                color = if (isDark) Color.White.copy(alpha = 0.05f) else cs.surfaceContainerLow,
-                border = BorderStroke(1.dp, if (isDark) Color.White.copy(alpha = 0.08f) else cs.outlineVariant.copy(alpha = 0.35f)),
+                color = if (isDark) cs.surfaceContainer else cs.surfaceContainerLow,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
@@ -605,13 +598,13 @@ internal fun AudioFxBottomSheet(
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                "Рандомизатор нот",
+                                "Случайные ноты",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 color = titleColor,
                             )
                             Text(
-                                if (noteShiftSeed != 0L) "Уникальная версия #${noteShiftSeed % 10000}" else "Случайный сдвиг нот выключен",
+                                if (noteShiftSeed != 0L) "Вариация #${noteShiftSeed % 10000}" else "Случайный сдвиг выключен",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = if (noteShiftSeed != 0L) cs.primary else subColor,
                             )
@@ -619,7 +612,7 @@ internal fun AudioFxBottomSheet(
                     }
                     Spacer(Modifier.height(10.dp))
                     Text(
-                        "Каждый клик генерирует уникальный узор смещения частот отдельных нот и аккордов, создавая неповторимое звучание трека.",
+                        "Случайный микросдвиг высоты отдельных нот",
                         style = MaterialTheme.typography.bodySmall,
                         color = subColor,
                     )

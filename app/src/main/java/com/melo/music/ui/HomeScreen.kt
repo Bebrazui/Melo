@@ -4,10 +4,6 @@ package com.melo.music.ui
 import android.Manifest
 import android.content.Context
 import android.content.res.Configuration
-import android.hardware.Sensor
-import android.hardware.SensorEvent
-import android.hardware.SensorEventListener
-import android.hardware.SensorManager
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -787,8 +783,7 @@ internal fun QuickPickGrid(
     if (tracks.isEmpty()) return
     val cs = MaterialTheme.colorScheme
     val isDark = cs.background.luminance() < 0.5f
-    val qpBg = if (isDark) Color.White.copy(alpha = 0.06f) else cs.surfaceContainerHigh
-    val qpBorder = BorderStroke(1.dp, if (isDark) Color.White.copy(alpha = 0.06f) else cs.outlineVariant.copy(alpha = 0.35f))
+    val qpBg = if (isDark) cs.surfaceContainer else cs.surfaceContainerHigh
     val grid = tracks.distinctBy { it.url }.take(12)
     val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
     LazyHorizontalGrid(
@@ -814,7 +809,6 @@ internal fun QuickPickGrid(
                         onLongClick = { onLongClick(t) },
                     )
                     .background(qpBg)
-                    .border(qpBorder, RoundedCornerShape(20.dp))
                     .padding(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
