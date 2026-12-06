@@ -260,10 +260,14 @@ class PlaybackService : MediaSessionService() {
                     if (resp.code !in 200..299) {
                         android.util.Log.e("MeloPlay", "HTTP ${resp.code} <- $tag")
                         com.melo.music.util.FileLog.e("MeloPlay", "HTTP ${resp.code} <- $tag")
+                        if (resp.code >= 500) {
+                            com.melo.music.net.MeloNet.markBadIp(host)
+                        }
                     }
                     resp
                 } catch (e: Exception) {
                     val dt = System.currentTimeMillis() - t0
+                    com.melo.music.net.MeloNet.markBadIp(host)
                     android.util.Log.e("MeloPlay", "$host FAILED after ${dt}ms: ${e.javaClass.simpleName}: ${e.message}")
                     com.melo.music.util.FileLog.e("MeloPlay", "$host FAILED after ${dt}ms: ${e.javaClass.simpleName}: ${e.message}")
                     throw e
@@ -287,10 +291,10 @@ class PlaybackService : MediaSessionService() {
                 info: androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy.LoadErrorInfo,
             ): Long {
                 val ex = info.exception
-                if (ex is androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException &&
-                    ex.responseCode in 400..499
-                ) {
-                    return androidx.media3.common.C.TIME_UNSET // 4xx: протухла ссылка — пусть пере-резолвит
+                if (ex is androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException) {
+                    if (ex.responseCode in 400..499 || ex.responseCode >= 500) {
+                        return androidx.media3.common.C.TIME_UNSET // сразу переключаемся на резервный CDN/itag или пере-резолвим
+                    }
                 }
                 val msg = ex.message.orEmpty()
                 if (ex is java.net.SocketException && msg.contains("SOCKS", ignoreCase = true)) {
@@ -298,8 +302,8 @@ class PlaybackService : MediaSessionService() {
                 }
                 val isDeadConnect = ex is java.net.SocketTimeoutException ||
                     (ex is java.net.SocketException && msg.contains("SOCKS", ignoreCase = true))
-                if (isDeadConnect && info.errorCount >= 2) {
-                    return androidx.media3.common.C.TIME_UNSET // не висим 2-3 минуты на мёртвом CDN
+                if (isDeadConnect && info.errorCount >= 1) {
+                    return androidx.media3.common.C.TIME_UNSET // не висим на мёртвом CDN
                 }
                 return minOf(info.errorCount * 1_000L, 3_000L)
             }

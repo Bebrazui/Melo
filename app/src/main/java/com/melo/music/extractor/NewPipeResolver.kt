@@ -28,7 +28,12 @@ import org.schabi.newpipe.extractor.stream.DeliveryMethod
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import java.io.File
+import java.net.URI
+import java.net.URLDecoder
 import java.util.Locale
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
 
 /**
  * Резолвер YouTube на базе NewPipe Extractor — без yt-dlp.
@@ -107,7 +112,20 @@ object NewPipeResolver {
             return@withContext SoundCloudResolver.resolve(context, url)
         }
         val t1 = android.os.SystemClock.elapsedRealtime()
-        val info = StreamInfo.getInfo(serviceFor(url), url)
+        val info = try {
+            StreamInfo.getInfo(serviceFor(url), url)
+        } catch (e: Exception) {
+            val msg = e.message.orEmpty().lowercase()
+            val isAge = e is org.schabi.newpipe.extractor.exceptions.AgeRestrictedContentException ||
+                msg.contains("age-restricted") ||
+                msg.contains("confirm your age") ||
+                msg.contains("inappropriate for some users")
+            if (isAge && isYouTube(url) && com.melo.music.auth.YouTubeAccountManager.isLoggedIn) {
+                val authed = resolveAgeRestrictedViaInnerTube(url)
+                if (authed != null) return@withContext authed
+            }
+            throw e
+        }
         val t2 = android.os.SystemClock.elapsedRealtime()
         val candidates = info.audioStreams.filter { it.content.isNotBlank() }
         val ordered = if (isSoundCloud(url)) {
@@ -126,7 +144,7 @@ object NewPipeResolver {
             prog + rest
         }
         val audio = ordered.firstOrNull() ?: throw IllegalStateException(com.melo.music.MeloApp.str(com.melo.music.R.string.err_newpipe_no_streams))
-        val altUrls = ordered.drop(1).map { it.content }.distinct().take(4)
+        val altUrls = buildFallbackAudioUrls(audio.content, ordered.drop(1).map { it.content })
         val t3 = android.os.SystemClock.elapsedRealtime()
         val source = when {
             isSoundCloud(url) -> Source.SOUNDCLOUD
@@ -417,6 +435,124 @@ object NewPipeResolver {
         "fr" -> "musique populaire"
         "de" -> "beliebte musik"
         else -> "popular music"
+    }
+
+    /**
+     * Генерирует резервные URL для googlevideo.com:
+     * 1) Второй GGC-кластер из параметра `mn=primary,fallback` (+ `fallback_count=1`)
+     * 2) Соседний сервер (`rr1` <-> `rr2`) того же кластера
+     * 3) Альтернативные потоки других itag / форматов
+     */
+    internal fun buildFallbackAudioUrls(primaryUrl: String, otherStreamUrls: List<String>): List<String> {
+        val out = LinkedHashSet<String>()
+        val uri = runCatching { URI(primaryUrl) }.getOrNull()
+        val host = uri?.host
+        if (uri != null && host != null && host.contains("googlevideo.com", ignoreCase = true)) {
+            val query = uri.rawQuery.orEmpty()
+            val mnRaw = query.split('&')
+                .firstOrNull { it.startsWith("mn=") }
+                ?.substringAfter("mn=")
+                ?.let { runCatching { URLDecoder.decode(it, "UTF-8") }.getOrNull() }
+            val mnParts = mnRaw?.split(',')?.map { it.trim() }?.filter { it.isNotBlank() }.orEmpty()
+            val rrPrefix = Regex("""^(rr\d+)---""").find(host)?.groupValues?.getOrNull(1) ?: "rr1"
+            if (mnParts.size >= 2) {
+                val fallbackCluster = mnParts.firstOrNull { !host.contains(it, ignoreCase = true) } ?: mnParts[1]
+                val fbHost = "$rrPrefix---$fallbackCluster.googlevideo.com"
+                var fbUrl = primaryUrl.replaceFirst("://$host/", "://$fbHost/")
+                if (!query.contains("fallback_count=")) {
+                    fbUrl += "&fallback_count=1"
+                }
+                if (fbUrl != primaryUrl) out.add(fbUrl)
+            }
+            val altRr = if (host.startsWith("rr1---")) host.replaceFirst("rr1---", "rr2---")
+            else if (host.startsWith("rr2---")) host.replaceFirst("rr2---", "rr1---")
+            else null
+            if (altRr != null) {
+                val altUrl = primaryUrl.replaceFirst("://$host/", "://$altRr/")
+                if (altUrl != primaryUrl) out.add(altUrl)
+            }
+        }
+        otherStreamUrls.forEach { if (it != primaryUrl && it.isNotBlank()) out.add(it) }
+        return out.take(6)
+    }
+
+    private fun extractVideoId(url: String): String? {
+        return Regex("""(?:[?&]v=|youtu\.be/|/shorts/)([a-zA-Z0-9_-]{11})""").find(url)?.groupValues?.getOrNull(1)
+    }
+
+    private fun resolveAgeRestrictedViaInnerTube(url: String): ResolvedTrack? {
+        val videoId = extractVideoId(url) ?: return null
+        val cookies = com.melo.music.auth.YouTubeAccountManager.getCookies() ?: return null
+        val auth = com.melo.music.auth.YouTubeAccountManager.getSapisidHash()
+        val apiKey = com.melo.music.sync.InnerTubeConfig.getApiKey()
+        val clientVer = com.melo.music.sync.InnerTubeConfig.getClientVersion()
+        val body = JSONObject().apply {
+            put("context", JSONObject().apply {
+                put("client", JSONObject().apply {
+                    put("clientName", "WEB_REMIX")
+                    put("clientVersion", clientVer)
+                    put("hl", com.melo.music.util.LocaleHelper.resolveLangCode())
+                    put("gl", countryCode)
+                })
+            })
+            put("videoId", videoId)
+            put("racyCheckOk", true)
+            put("contentCheckOk", true)
+        }
+        val req = okhttp3.Request.Builder()
+            .url("https://music.youtube.com/youtubei/v1/player?key=$apiKey&prettyPrint=false")
+            .post(body.toString().toRequestBody("application/json".toMediaType()))
+            .addHeader("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
+            .addHeader("Referer", "https://music.youtube.com/")
+            .addHeader("Origin", "https://music.youtube.com")
+            .addHeader("X-Origin", "https://music.youtube.com")
+            .addHeader("X-YouTube-Client-Name", "67")
+            .addHeader("X-YouTube-Client-Version", clientVer)
+            .addHeader("Cookie", cookies)
+            .apply { if (!auth.isNullOrBlank()) addHeader("Authorization", auth) }
+            .build()
+
+        val http = OkHttpClient.Builder()
+            .dns(com.melo.music.net.MeloNet.dns)
+            .proxySelector(com.melo.music.net.MeloNet.byedpiSelector)
+            .connectTimeout(6, java.util.concurrent.TimeUnit.SECONDS)
+            .readTimeout(12, java.util.concurrent.TimeUnit.SECONDS)
+            .build()
+
+        return runCatching<ResolvedTrack?> {
+            http.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return@use null
+                val raw = resp.body?.string() ?: return@use null
+                val root = JSONObject(raw)
+                val formats = root.optJSONObject("streamingData")?.optJSONArray("adaptiveFormats") ?: return@use null
+                val audioUrls = mutableListOf<Pair<Int, String>>()
+                for (i in 0 until formats.length()) {
+                    val f = formats.optJSONObject(i) ?: continue
+                    val mime = f.optString("mimeType", "")
+                    val directUrl = f.optString("url", "")
+                    if (mime.startsWith("audio/") && directUrl.isNotBlank()) {
+                        audioUrls.add(f.optInt("bitrate", 0) to directUrl)
+                    }
+                }
+                val sorted = audioUrls.sortedByDescending { it.first }.map { it.second }
+                val primary = sorted.firstOrNull() ?: return@use null
+                val details = root.optJSONObject("videoDetails")
+                val title = details?.optString("title")?.takeIf { it.isNotBlank() } ?: "Track"
+                val author = details?.optString("author")?.takeIf { it.isNotBlank() }
+                val thumbs = details?.optJSONObject("thumbnail")?.optJSONArray("thumbnails")
+                val thumbUrl = thumbs?.let { arr ->
+                    if (arr.length() > 0) arr.optJSONObject(arr.length() - 1)?.optString("url")?.takeIf { it.isNotBlank() } else null
+                }
+                com.melo.music.util.FileLog.i("MeloExtract", "Age-restricted resolved via authed InnerTube: $videoId")
+                ResolvedTrack(
+                    title = title,
+                    audioUrl = primary,
+                    thumbnailUrl = thumbUrl,
+                    artist = author,
+                    altAudioUrls = buildFallbackAudioUrls(primary, sorted.drop(1)),
+                )
+            }
+        }.getOrNull()
     }
 
 
