@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/media/icon.png" alt="Melo" width="280" />
+<img src="docs/media/logo.png" alt="Melo" width="320" />
 
 # Melo
 
@@ -10,7 +10,7 @@
 
 [![Последний релиз](https://img.shields.io/github/v/release/Bebrazui/Melo?style=for-the-badge&color=00875a&label=Release)](https://github.com/Bebrazui/Melo/releases/latest)
 [![Скачивания](https://img.shields.io/github/downloads/Bebrazui/Melo/total?style=for-the-badge&color=1a73e8&label=Downloads)](https://github.com/Bebrazui/Melo/releases)
-[![Лицензия](https://img.shields.io/github/license/Bebrazui/Melo?style=for-the-badge&color=444746&label=License)](LICENSE)
+[![Лицензия](https://img.shields.io/badge/License-AGPL--3.0-444746?style=for-the-badge)](LICENSE)
 [![Звёзды](https://img.shields.io/github/stars/Bebrazui/Melo?style=for-the-badge&color=fbbc04&label=Stars)](https://github.com/Bebrazui/Melo/stargazers)
 
 [![Android](https://img.shields.io/badge/Android-8.0%2B%20(API%2026)-3ddc84?style=flat-square&logo=android&logoColor=white)](https://github.com/Bebrazui/Melo/releases/latest)
