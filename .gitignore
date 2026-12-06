@@ -25,4 +25,6 @@ screenshots/
 *.dex
 sc_log.txt
 functions/*.tar.gz
+tools/byedpi-src/
+release_output/
 

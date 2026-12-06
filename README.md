@@ -1,95 +1,112 @@
+<div align="center">
+
+<img src="docs/media/icon.png" alt="Melo" width="112" height="112" />
+
 # Melo
 
-Melo is a native Android music player and streaming application built with Jetpack Compose and AndroidX Media3. It combines on-device stream resolution, synchronized lyrics, audio enhancements, and an expressive modern interface.
+**Native Android & Desktop Music Player with On-Device Streaming, ByeDPI & Material 3 Expressive UI**
+
+English | [Русский](README.ru.md)
+
+[![Latest Release](https://img.shields.io/github/v/release/Bebrazui/Melo?style=for-the-badge&color=00875a&label=Release)](https://github.com/Bebrazui/Melo/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/Bebrazui/Melo/total?style=for-the-badge&color=1a73e8&label=Downloads)](https://github.com/Bebrazui/Melo/releases)
+[![License](https://img.shields.io/github/license/Bebrazui/Melo?style=for-the-badge&color=444746)](LICENSE)
+[![Stars](https://img.shields.io/github/stars/Bebrazui/Melo?style=for-the-badge&color=fbbc04)](https://github.com/Bebrazui/Melo/stargazers)
+
+[![Android](https://img.shields.io/badge/Android-8.0%2B%20(API%2026)-3ddc84?style=flat-square&logo=android&logoColor=white)](https://github.com/Bebrazui/Melo/releases/latest)
+[![Kotlin](https://img.shields.io/badge/Kotlin-2.1-7f52ff?style=flat-square&logo=kotlin&logoColor=white)](https://kotlinlang.org)
+[![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203%20Expressive-4285f4?style=flat-square&logo=jetpackcompose&logoColor=white)](https://developer.android.com/compose)
+[![Media3](https://img.shields.io/badge/AndroidX-Media3%20ExoPlayer-00875a?style=flat-square)](https://developer.android.com/media/media3)
+
+<br />
+
+[![Download APK](https://img.shields.io/badge/Download_Latest_APK-00875a?style=for-the-badge&logo=android&logoColor=white)](https://github.com/Bebrazui/Melo/releases/latest)
+[![Report Bug](https://img.shields.io/badge/Report_Issue-444746?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Bebrazui/Melo/issues/new)
+
+</div>
 
 ---
 
 ## Overview
 
-Melo is designed around an on-device architecture. Audio stream extraction and media resolving occur locally on the device rather than relying on central intermediary servers. This approach ensures high reliability, privacy, and low latency while remaining lightweight and modular.
+Melo is an open-source music player and streaming client for Android (with a companion Compose Desktop module). All search queries, stream extraction, audio DSP effects, and playback run directly on your device without intermediary proxy servers.
 
 ---
 
 ## Key Features
 
 ### Material 3 Expressive Interface
-- Fluid playback controls featuring physics-based squash-and-stretch spring animations.
-- Dynamic neighbor compression: adjacent controls subtly compress when a button is held down.
-- Corner radius morphing: buttons flatten into squircle capsules during touch interactions.
-- Rotating Vinyl Record Mode: transforms standard square album artwork into an animated vinyl record with concentric grooves, realistic anisotropic light reflections, and center spindle cutout.
-- 3D Gyroscope Parallax: real-time spatial tilt effect applied to artwork and background lighting based on device orientation.
-- Shape-morphing progress indicators based on Material 3 Expressive specifications with smooth fade and scale transitions.
+- Physics-based spring animations (`MotionScheme.expressive()`) with smooth morphing controls and shared transitions.
+- Rotating Vinyl Record mode and full-screen player with real-time cover art palette theming.
+- In-app UI scaling (75%–135%) for compact phones, tablets, and car head units.
 
-### In-App DPI and UI Scaling
-- Granular in-app display density slider (75% to 135%) designed for automotive infotainment systems, tablets, and ultra-high DPI smartphones.
-- Quick preset buttons for instant scaling without altering device-wide system settings.
+### On-Device Streaming & Network Resilience
+- Local YouTube Music and SoundCloud stream resolution powered by NewPipe Extractor and InnerTube.
+- Automatic CDN/format fallback (`altAudioUrls`) on transient HTTP errors and stream cache stored in Room.
+- Embedded native **ByeDPI** C/JNI SOCKS5 proxy with DNS-over-HTTPS (IPv4-first with round-robin IP rotation) and automatic network handover recovery.
 
-### Media Extraction and Streaming
-- On-device YouTube Music and SoundCloud resolution via NewPipe Extractor and yt-dlp.
-- Resilient audio pipeline supporting automated format selection, stream caching, and prefetching.
+### Audio Engine & DSP
+- Equal-power **Crossfade** between tracks (`0–12 s` configurable in settings) with preloading and unified audio focus management.
+- 10-band equalizer, presets, **Pure Acoustic**, 3D Surround virtualizer, bass boost, pitch shift, and playback speed control.
 
-### Embedded Network Proxy Engine (ByeDPI)
-- Native C-based SOCKS5 proxy embedded directly into the application.
-- Transparent stream routing with automatic failover to direct connections when SOCKS proxying is unnecessary or unavailable.
-- Dynamic network handover detection that restarts the proxy daemon upon transitions between Wi-Fi and cellular connections.
-- User-configurable bypass toggle in application settings.
-
-### Spatial Audio and Equalizer
-- Integrated 10-band audio equalizer with frequency control and dB gain adjustments.
-- Melo 3D Surround spatial audio virtualizer for immersive headphone listening.
-
-### Synchronized Lyrics and Karaoke
-- Time-synchronized lyric parsing with word-level highlight transitions.
-- Interactive lyric view with tap-to-seek functionality.
-
-### Offline Storage and Downloads
-- High-speed background audio downloading with notification progress tracking.
-- Batch download capabilities for favorite tracks and playlists.
-- Automatic offline caching of liked tracks.
+### Library, Sync & Discovery
+- **YouTube Music Sync**: imports Liked Music (`VLLM`) and user playlists via InnerTube.
+- **Cloud Sync**: optional Appwrite synchronization for playlists and favorites across devices.
+- **Offline Mode**: multi-stream background downloader with progress notifications and automatic caching of favorites.
+- **Synchronized Lyrics**: time-synced lyrics with tap-to-seek support.
+- **Year Review & Music Map**: listening statistics, top artists/tracks, and taste breakdown rendered natively.
 
 ---
 
-## Architecture and Tech Stack
+## Previews
+
+<div align="center">
+  <img src="docs/media/year_review.png" alt="Year Review" width="260" />
+  <img src="docs/media/year_review_artists.png" alt="Top Artists" width="260" />
+  <img src="docs/media/year_review_tracks.png" alt="Top Tracks" width="260" />
+</div>
+
+---
+
+## Tech Stack
 
 | Layer | Technologies |
 |---|---|
-| UI and Presentation | Jetpack Compose, Material 3 Expressive, Compose Navigation |
-| Audio Playback | AndroidX Media3 (ExoPlayer), MediaSessionService |
-| Audio Effects | Android AudioEffect API, Equalizer, Virtualizer |
-| Network and HTTP | OkHttp 4, OkHttp DNS-over-HTTPS, Custom ProxySelector |
-| Native Layer | C, CMake, NDK, ByeDPI daemon |
-| Local Database | Room SQLite, SharedPreferences |
-| Image Loading | Coil Compose |
+| UI | Jetpack Compose, Material 3 Expressive, Compose Navigation, Coil |
+| Playback | AndroidX Media3 (ExoPlayer), `MediaSessionService`, custom DSP `AudioProcessor` |
+| Audio Effects | Equalizer, Virtualizer, Equal-power dual-player Crossfade |
+| Extraction | NewPipe Extractor, InnerTube API |
+| Network | OkHttp 4, DNS-over-HTTPS, Custom `ProxySelector`, IPv4 round-robin |
+| Native Proxy | C, CMake, Android NDK, Embedded ByeDPI |
+| Storage | Room SQLite, SharedPreferences |
+| Desktop | Compose Multiplatform Desktop (`:desktop` module) |
 
 ---
 
 ## Building from Source
 
 ### Prerequisites
+- JDK 17+
+- Android SDK (Platform 35, Build-Tools 35.0.0)
+- Android NDK 27 and CMake 3.22+ (for native ByeDPI)
 
-- Java Development Kit (JDK) 17 or higher
-- Android SDK with Platform 35 and Build-Tools 35.0.0
-- Android NDK and CMake 3.22+ for native C components
-
-### Compilation
-
-Clone the repository and build using Gradle:
+### Commands
 
 ```bash
-# Clone the repository
 git clone https://github.com/Bebrazui/Melo.git
 cd Melo
 
-# Build debug variant
-./gradlew assembleDebug
+# Run unit tests
+./gradlew :app:testGoogleDebugUnitTest
 
-# Build release variant
-./gradlew assembleGoogleRelease
+# Build debug APK
+./gradlew :app:assembleGoogleDebug
+
+# Build release APKs (Google & RuStore flavors)
+./gradlew :app:assembleGoogleRelease :app:assembleRuStoreRelease
 ```
 
-### Installation via ADB
-
-Connect an Android device with USB debugging enabled:
+### Install via ADB
 
 ```bash
 adb install -r app/build/outputs/apk/google/release/app-google-release.apk
@@ -99,36 +116,42 @@ adb install -r app/build/outputs/apk/google/release/app-google-release.apk
 
 ## Project Structure
 
-```
+```text
 Melo/
-├── app/
-│   ├── src/
-│   │   ├── main/
-│   │   │   ├── cpp/            # Native C sources (ByeDPI engine and JNI bindings)
-│   │   │   ├── java/com/melo/music/
-│   │   │   │   ├── audio/      # Equalizer and Spatial Audio management
-│   │   │   │   ├── byedpi/     # ByeDPI process controller and network listener
-│   │   │   │   ├── extractor/  # On-device NewPipe and yt-dlp extraction logic
-│   │   │   │   ├── lyrics/     # Synchronized lyric providers and cache
-│   │   │   │   ├── net/        # Network selectors and OkHttp configurations
-│   │   │   │   ├── offline/    # Multi-stream file downloader service
-│   │   │   │   ├── playback/   # Foreground MediaSession service
-│   │   │   │   ├── settings/   # Reactive application preferences
-│   │   │   │   └── ui/         # Jetpack Compose UI screens, cards, and theme
-│   │   │   └── res/            # Audio click sound, vector icons, mipmaps
-├── gradle/                     # Version catalog and Gradle wrapper
+├── app/                        # Android application module
+│   └── src/main/
+│       ├── cpp/                # Native ByeDPI engine & JNI bindings
+│       └── java/com/melo/music/
+│           ├── audio/          # Equalizer, Pure Acoustic, MeloDspAudioProcessor
+│           ├── byedpi/         # ByeDPI lifecycle & network strategy controller
+│           ├── db/             # Room database, DAOs, migrations
+│           ├── extractor/      # NewPipe & InnerTube search/resolve/cache
+│           ├── favorites/      # Liked tracks manager
+│           ├── lyrics/         # Synchronized lyrics providers
+│           ├── net/            # DoH, IPv4 DNS, ProxySelector, connect tracker
+│           ├── offline/        # Background downloader & offline storage
+│           ├── playback/       # MediaSessionService, crossfade, AudioFocus
+│           ├── recommend/      # Recommendation & taste profile engine
+│           ├── stats/          # Listening stats & Year Review aggregator
+│           ├── sync/           # YouTube Music & Appwrite sync
+│           └── ui/             # Compose screens, player, sheets, theme
+├── desktop/                    # Compose Desktop client module
+├── docs/media/                 # README visual assets
+├── functions/                  # Cloud functions
+├── site/                       # Landing page (HTML/CSS/JS)
+├── .github/workflows/          # CI release pipeline (Google + RuStore + version.json)
 ├── LICENSE                     # GNU Affero General Public License v3.0
-└── README.md                   # Project documentation
+└── version.json                # In-app auto-update manifest
 ```
 
 ---
 
-## Privacy and Data Handling
+## Privacy
 
-Melo does not collect, transmit, or monetize personal user data. All search operations, caching, and listening telemetry occur strictly on the user device.
+Melo performs search, stream resolution, and listening analytics locally on your device. No tracking SDKs or third-party ad networks are included.
 
 ---
 
 ## License
 
-This project is licensed under the GNU Affero General Public License v3.0 (AGPL-3.0). See the [LICENSE](LICENSE) file for the full license text.
+Licensed under the **GNU Affero General Public License v3.0 (AGPL-3.0)**. See [LICENSE](LICENSE) for details.
