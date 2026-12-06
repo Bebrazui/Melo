@@ -378,22 +378,27 @@ fun SettingsScreen(
                     color = cs.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(12.dp))
-                Row(
+                @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+                androidx.compose.foundation.layout.FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    val systemLabel = androidx.compose.ui.res.stringResource(com.melo.music.R.string.lang_system)
                     val langs = listOf(
-                        com.melo.music.util.LocaleHelper.LANG_SYSTEM to com.melo.music.R.string.lang_system,
-                        com.melo.music.util.LocaleHelper.LANG_EN to com.melo.music.R.string.lang_english,
-                        com.melo.music.util.LocaleHelper.LANG_RU to com.melo.music.R.string.lang_russian,
+                        com.melo.music.util.LocaleHelper.LANG_SYSTEM to systemLabel,
+                        com.melo.music.util.LocaleHelper.LANG_EN to "English",
+                        com.melo.music.util.LocaleHelper.LANG_RU to "Русский",
+                        com.melo.music.util.LocaleHelper.LANG_ES to "Español",
+                        com.melo.music.util.LocaleHelper.LANG_FR to "Français",
+                        com.melo.music.util.LocaleHelper.LANG_HI to "हिन्दी",
                     )
-                    langs.forEach { (code, labelRes) ->
+                    langs.forEach { (code, label) ->
                         val active = currentAppLang == code
                         Surface(
                             shape = RoundedCornerShape(14.dp),
                             color = if (active) cs.primary else cs.surfaceContainerHigh,
                             modifier = Modifier
-                                .weight(1f)
                                 .clip(RoundedCornerShape(14.dp))
                                 .clickable {
                                     if (!active) {
@@ -406,10 +411,10 @@ fun SettingsScreen(
                         ) {
                             Box(
                                 contentAlignment = Alignment.Center,
-                                modifier = Modifier.padding(vertical = 10.dp),
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                             ) {
                                 Text(
-                                    text = androidx.compose.ui.res.stringResource(labelRes),
+                                    text = label,
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.SemiBold,
                                     color = if (active) cs.onPrimary else cs.onSurface,

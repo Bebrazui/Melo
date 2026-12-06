@@ -7,6 +7,6 @@ import androidx.room.PrimaryKey
 data class PlaylistEntity(
     @PrimaryKey val id: String,
     val name: String,
-    val isPublic: Boolean = true,
+    val isPublic: Boolean = false,
     val tracksJson: String // Храним список треков плейлиста в формате JSON в строке таблицы
 )

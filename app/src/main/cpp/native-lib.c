@@ -6,18 +6,6 @@
 #include <getopt.h>
 #include <sys/socket.h>
 #include <android/log.h>
-#include <dlfcn.h>
-
-// Отключаем fdsan: ByeDPI при остановке делает двойной close() fd, из-за чего
-// fdsan роняет процесс (SIGABRT) при рестарте прокси. dlsym — безопасно на API<29.
-JNIEXPORT void JNICALL
-Java_com_melo_music_byedpi_ByeDpiProxy_jniDisableFdsan(JNIEnv *env, jobject thiz) {
-    typedef int (*set_level_t)(int);
-    set_level_t set_level = (set_level_t) dlsym(RTLD_DEFAULT, "android_fdsan_set_error_level");
-    if (set_level) {
-        set_level(0); // ANDROID_FDSAN_ERROR_LEVEL_DISABLED
-    }
-}
 
 #define LOG_TAG "MeloCore"
 // Логи заглушены (no-op) — движок работает скрытно, в logcat ничего не пишет.
@@ -28,9 +16,22 @@ extern int server_fd;
 
 static void *proxy_thread_func(void *arg);
 static pthread_t proxy_thread;
+static pthread_mutex_t proxy_mutex = PTHREAD_MUTEX_INITIALIZER;
 static volatile int proxy_running = 0;
+static int thread_active = 0;
 static char **saved_argv = NULL;
 static int saved_argc = 0;
+
+static void free_saved_argv(void) {
+    if (saved_argv) {
+        for (int i = 0; i < saved_argc; i++) {
+            free(saved_argv[i]);
+        }
+        free(saved_argv);
+        saved_argv = NULL;
+        saved_argc = 0;
+    }
+}
 
 static void *proxy_thread_func(void *arg) {
     int argc = saved_argc;
@@ -50,30 +51,35 @@ static void *proxy_thread_func(void *arg) {
 
 JNIEXPORT jint JNICALL
 Java_com_melo_music_byedpi_ByeDpiProxy_jniStartProxy(JNIEnv *env, jobject thiz, jobjectArray args) {
+    pthread_mutex_lock(&proxy_mutex);
     if (proxy_running) {
+        pthread_mutex_unlock(&proxy_mutex);
         LOGE("Proxy already running");
         return -1;
     }
 
+    if (thread_active) {
+        pthread_join(proxy_thread, NULL);
+        thread_active = 0;
+    }
+
     int argc = (*env)->GetArrayLength(env, args);
     if (argc <= 0) {
+        pthread_mutex_unlock(&proxy_mutex);
         LOGE("No arguments provided");
         return -1;
     }
 
-    // Free previous
-    if (saved_argv) {
-        for (int i = 0; i < saved_argc; i++) {
-            free(saved_argv[i]);
-        }
-        free(saved_argv);
-        saved_argv = NULL;
-    }
+    free_saved_argv();
 
     // argv[0] = "ciadpi" (program name for ByeDPI's arg parsing)
     saved_argc = argc + 1;
     saved_argv = (char **)calloc(saved_argc + 1, sizeof(char *));
-    if (!saved_argv) return -1;
+    if (!saved_argv) {
+        saved_argc = 0;
+        pthread_mutex_unlock(&proxy_mutex);
+        return -1;
+    }
 
     saved_argv[0] = strdup("ciadpi");
     for (int i = 0; i < argc; i++) {
@@ -89,9 +95,12 @@ Java_com_melo_music_byedpi_ByeDpiProxy_jniStartProxy(JNIEnv *env, jobject thiz, 
     if (ret != 0) {
         LOGE("Failed to create thread: %d", ret);
         proxy_running = 0;
+        free_saved_argv();
+        pthread_mutex_unlock(&proxy_mutex);
         return -1;
     }
-    pthread_detach(proxy_thread);
+    thread_active = 1;
+    pthread_mutex_unlock(&proxy_mutex);
 
     LOGI("ByeDPI proxy thread created");
     return 0;
@@ -99,7 +108,9 @@ Java_com_melo_music_byedpi_ByeDpiProxy_jniStartProxy(JNIEnv *env, jobject thiz, 
 
 JNIEXPORT jint JNICALL
 Java_com_melo_music_byedpi_ByeDpiProxy_jniStopProxy(JNIEnv *env, jobject thiz) {
-    if (!proxy_running) {
+    pthread_mutex_lock(&proxy_mutex);
+    if (!proxy_running && !thread_active) {
+        pthread_mutex_unlock(&proxy_mutex);
         LOGI("Proxy not running");
         return 0;
     }
@@ -107,14 +118,20 @@ Java_com_melo_music_byedpi_ByeDpiProxy_jniStopProxy(JNIEnv *env, jobject thiz) {
     LOGI("Stopping ByeDPI proxy...");
     proxy_running = 0;
 
-    // Shutdown the server socket to break the event loop
+    // Разрываем accept/poll через shutdown, не вызывая close() снаружи:
+    // основной поток ByeDPI сам закроет server_fd без double-close.
     if (server_fd >= 0) {
         shutdown(server_fd, SHUT_RDWR);
-        close(server_fd);
-        server_fd = -1;
     }
 
-    LOGI("ByeDPI proxy stop signal sent");
+    if (thread_active) {
+        pthread_join(proxy_thread, NULL);
+        thread_active = 0;
+    }
+    free_saved_argv();
+    pthread_mutex_unlock(&proxy_mutex);
+
+    LOGI("ByeDPI proxy stopped cleanly");
     return 0;
 }
 

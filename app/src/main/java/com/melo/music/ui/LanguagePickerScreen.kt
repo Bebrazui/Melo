@@ -14,7 +14,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Language
@@ -54,7 +56,8 @@ fun LanguagePickerScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 28.dp),
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 28.dp, vertical = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Icon(
@@ -65,7 +68,13 @@ fun LanguagePickerScreen(
             )
             Spacer(Modifier.height(16.dp))
             Text(
-                text = if (selected == LocaleHelper.LANG_RU) "Выберите язык" else "Choose language",
+                text = when (selected) {
+                    LocaleHelper.LANG_RU -> "Выберите язык"
+                    LocaleHelper.LANG_ES -> "Elige tu idioma"
+                    LocaleHelper.LANG_FR -> "Choisissez la langue"
+                    LocaleHelper.LANG_HI -> "भाषा चुनें"
+                    else -> "Choose language"
+                },
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
                 color = cs.onBackground,
@@ -73,32 +82,37 @@ fun LanguagePickerScreen(
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                text = if (selected == LocaleHelper.LANG_RU) {
-                    "Язык можно изменить в настройках"
-                } else {
-                    "You can change this later in Settings"
+                text = when (selected) {
+                    LocaleHelper.LANG_RU -> "Язык можно изменить в настройках"
+                    LocaleHelper.LANG_ES -> "Puedes cambiarlo más tarde en Ajustes"
+                    LocaleHelper.LANG_FR -> "Vous pouvez le modifier plus tard dans les Paramètres"
+                    LocaleHelper.LANG_HI -> "आप इसे बाद में सेटिंग्स में बदल सकते हैं"
+                    else -> "You can change this later in Settings"
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = cs.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(24.dp))
 
-            LanguageOptionCard(
-                title = "English",
-                subtitle = "Default",
-                selected = selected == LocaleHelper.LANG_EN,
-                onClick = { selected = LocaleHelper.LANG_EN },
+            val options = listOf(
+                Triple(LocaleHelper.LANG_EN, "English", "Default"),
+                Triple(LocaleHelper.LANG_RU, "Русский", "Russian"),
+                Triple(LocaleHelper.LANG_ES, "Español", "Spanish"),
+                Triple(LocaleHelper.LANG_FR, "Français", "French"),
+                Triple(LocaleHelper.LANG_HI, "हिन्दी", "Hindi"),
             )
-            Spacer(Modifier.height(12.dp))
-            LanguageOptionCard(
-                title = "Русский",
-                subtitle = "Russian",
-                selected = selected == LocaleHelper.LANG_RU,
-                onClick = { selected = LocaleHelper.LANG_RU },
-            )
+            options.forEachIndexed { index, (code, title, subtitle) ->
+                if (index > 0) Spacer(Modifier.height(10.dp))
+                LanguageOptionCard(
+                    title = title,
+                    subtitle = subtitle,
+                    selected = selected == code,
+                    onClick = { selected = code },
+                )
+            }
 
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(24.dp))
             Button(
                 onClick = { onSelected(selected) },
                 modifier = Modifier
@@ -107,7 +121,13 @@ fun LanguagePickerScreen(
                 shape = RoundedCornerShape(16.dp),
             ) {
                 Text(
-                    text = if (selected == LocaleHelper.LANG_RU) "Продолжить" else "Continue",
+                    text = when (selected) {
+                        LocaleHelper.LANG_RU -> "Продолжить"
+                        LocaleHelper.LANG_ES -> "Continuar"
+                        LocaleHelper.LANG_FR -> "Continuer"
+                        LocaleHelper.LANG_HI -> "जारी रखें"
+                        else -> "Continue"
+                    },
                     fontWeight = FontWeight.SemiBold,
                 )
             }

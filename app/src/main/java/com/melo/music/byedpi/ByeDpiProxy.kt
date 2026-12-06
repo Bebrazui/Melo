@@ -40,9 +40,6 @@ object ByeDpiProxy {
 
     init {
         System.loadLibrary("byedpi")
-        // ByeDPI при остановке делает двойной close() fd → fdsan роняет процесс (SIGABRT).
-        // Отключаем fdsan, чтобы рестарт прокси не крашил приложение.
-        runCatching { jniDisableFdsan() }
     }
 
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
@@ -184,7 +181,6 @@ object ByeDpiProxy {
     @Synchronized
     fun restart(args: String? = null): Boolean {
         stop()
-        Thread.sleep(250)
         return start(args)
     }
 
@@ -227,5 +223,4 @@ object ByeDpiProxy {
     private external fun jniStartProxy(args: Array<String>): Int
     private external fun jniStopProxy(): Int
     private external fun jniIsRunning(): Boolean
-    private external fun jniDisableFdsan()
 }

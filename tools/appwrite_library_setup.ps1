@@ -26,12 +26,12 @@ Write-Host "Database id = $DbId" -ForegroundColor Cyan
 
 # ---- Collection: playlists ----
 Write-Host "Creating collection 'playlists'..." -ForegroundColor Green
-# Private per-user: only users can create; each document readable/writable by its owner.
+# Private per-user: writes go through the server function (x-appwrite-user-id), no direct client create.
 Api POST "/databases/$DbId/collections" @{
   collectionId = "playlists"
   name = "playlists"
   documentSecurity = $true
-  permissions = @('create("users")')
+  permissions = @()
 } | Out-Null
 
 $pp = "/databases/$DbId/collections/playlists"
@@ -46,7 +46,7 @@ Api POST "/databases/$DbId/collections" @{
   collectionId = "favorites"
   name = "favorites"
   documentSecurity = $true
-  permissions = @('create("users")')
+  permissions = @()
 } | Out-Null
 
 $pf = "/databases/$DbId/collections/favorites"

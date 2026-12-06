@@ -91,8 +91,13 @@ object AuthManager {
     /** Подтянуть текущего пользователя (у анонима email пустой). */
     suspend fun refresh() {
         val result = runCatching { account().get() }
-        // Сервер недоступен (офлайн/DPI) — оставляем закэшированный профиль, не разлогиниваем.
-        if (result.isFailure) return
+        if (result.isFailure) {
+            val err = result.exceptionOrNull()
+            if (err is io.appwrite.exceptions.AppwriteException && err.code == 401) {
+                clearLocalAuthState()
+            }
+            return
+        }
         val u = result.getOrNull()
         email = u?.email?.ifBlank { null }
         name = u?.name?.ifBlank { null }
@@ -107,7 +112,19 @@ object AuthManager {
             cacheSelf()
         }
         // Включаем/выключаем облачную синхронизацию библиотеки по статусу входа.
-        com.melo.music.sync.LibrarySync.onAuthChanged(loggedIn)
+        com.melo.music.sync.LibrarySync.onAuthChanged(loggedIn, u?.id)
+    }
+
+    private fun clearLocalAuthState() {
+        com.melo.music.sync.LibrarySync.onAuthChanged(false, null)
+        email = null
+        name = null
+        avatarUrl = null
+        bio = null
+        isDeveloper = false
+        isVerified = false
+        cacheSelf()
+        AppwriteService.setUserId(null)
     }
 
     /**
@@ -173,10 +190,13 @@ object AuthManager {
         // android.util.Log.e("MeloAuth", "google login OK, email=$email")
     }
 
-    /** Выход → возвращаемся в анонимную сессию (карта и т.п. продолжают работать). */
+    /** Локально завершает выход без ожидания сети, чтобы не смешивать аккаунты. */
     suspend fun logout(): Result<Unit> = runCatching {
+        clearLocalAuthState()
+        com.melo.music.sync.LibrarySync.clearLastSyncedUid()
+        com.melo.music.playlists.PlaylistManager.clearCloudOnly()
+        com.melo.music.favorites.FavoritesManager.clearCloudOnly()
         runCatching { account().deleteSession("current") }
-        AppwriteService.ensureSession()
-        refresh()
+        Unit
     }
 }

@@ -90,6 +90,18 @@ object DesktopYouTubeAuthManager {
                 put("handle", accountHandle.orEmpty())
             }
             sessionFile.writeText(obj.toString(2))
+            runCatching {
+                val perms = java.util.EnumSet.of(
+                    java.nio.file.attribute.PosixFilePermission.OWNER_READ,
+                    java.nio.file.attribute.PosixFilePermission.OWNER_WRITE,
+                )
+                java.nio.file.Files.setPosixFilePermissions(sessionFile.toPath(), perms)
+            }.onFailure {
+                sessionFile.setReadable(false, false)
+                sessionFile.setReadable(true, true)
+                sessionFile.setWritable(false, false)
+                sessionFile.setWritable(true, true)
+            }
         }
     }
 

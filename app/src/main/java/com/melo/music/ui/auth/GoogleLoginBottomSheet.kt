@@ -177,7 +177,7 @@ fun GoogleLoginBottomSheet(
                             settings.domStorageEnabled = true
                             settings.databaseEnabled = true
                             settings.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
-                            settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+                            settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
                             // Современный User Agent десктоп/хром, чтобы обойти disallowed_useragent
                             settings.userAgentString =
                                 "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Mobile Safari/537.36"
@@ -242,7 +242,20 @@ fun GoogleLoginBottomSheet(
                                     view: WebView?,
                                     request: WebResourceRequest?
                                 ): Boolean {
-                                    return false
+                                    val uri = request?.url ?: return true
+                                    if (!uri.scheme.equals("https", ignoreCase = true)) return true
+                                    val host = uri.host?.lowercase() ?: return true
+                                    val allowed = listOf(
+                                        "accounts.google.com",
+                                        "google.com",
+                                        "youtube.com",
+                                        "music.youtube.com",
+                                        "gstatic.com",
+                                        "googleapis.com",
+                                        "googleusercontent.com",
+                                    )
+                                    val ok = allowed.any { host == it || host.endsWith(".$it") }
+                                    return !ok
                                 }
                             }
 

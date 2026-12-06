@@ -27,6 +27,40 @@ object LocalStreamServer {
     const val PORT = 45455
     private var server: HttpServer? = null
     private val remoteMetaCache = java.util.concurrent.ConcurrentHashMap<String, Pair<String, Long>>()
+    private val authToken: String = run {
+        val bytes = ByteArray(24)
+        java.security.SecureRandom().nextBytes(bytes)
+        java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
+    }
+
+    private val allowedHostSuffixes = listOf(
+        "googlevideo.com",
+        "youtube.com",
+        "youtu.be",
+        "ytimg.com",
+        "sndcdn.com",
+        "soundcloud.com",
+        "bandcamp.com",
+        "bcbits.com",
+        "cloudfront.net",
+        "akamaized.net",
+    )
+
+    private fun isAllowedRemoteUrl(rawUrl: String): Boolean {
+        val uri = runCatching { java.net.URI(rawUrl) }.getOrNull() ?: return false
+        if (!uri.scheme.equals("https", ignoreCase = true)) return false
+        if (uri.port != -1 && uri.port != 443) return false
+        val host = uri.host?.lowercase() ?: return false
+        if (allowedHostSuffixes.none { host == it || host.endsWith(".$it") }) return false
+        val addrs = runCatching { java.net.InetAddress.getAllByName(host) }.getOrNull() ?: return false
+        return addrs.isNotEmpty() && addrs.none { addr ->
+            addr.isLoopbackAddress ||
+                addr.isSiteLocalAddress ||
+                addr.isAnyLocalAddress ||
+                addr.isLinkLocalAddress ||
+                addr.isMulticastAddress
+        }
+    }
 
     @Synchronized
     fun start() {
@@ -54,26 +88,42 @@ object LocalStreamServer {
         }
         val encodedRemote = URLEncoder.encode(remoteUrl, StandardCharsets.UTF_8.toString())
         val encodedOriginal = originalUrl?.let { "&orig=" + URLEncoder.encode(it, StandardCharsets.UTF_8.toString()) }.orEmpty()
-        return "http://127.0.0.1:$PORT/stream$ext?url=$encodedRemote$encodedOriginal"
+        return "http://127.0.0.1:$PORT/stream$ext?url=$encodedRemote$encodedOriginal&token=$authToken"
     }
 
     private class AudioStreamHandler : HttpHandler {
         override fun handle(exchange: HttpExchange) {
             try {
+                val origin = exchange.requestHeaders.getFirst("Origin")
+                if (!origin.isNullOrBlank() &&
+                    !origin.startsWith("http://127.0.0.1") &&
+                    !origin.startsWith("http://localhost")
+                ) {
+                    exchange.sendResponseHeaders(403, -1)
+                    return
+                }
+
                 val rawQuery = exchange.requestURI.rawQuery.orEmpty()
                 var targetUrl: String? = null
                 var originalUrl: String? = null
+                var token: String? = null
 
                 val params = rawQuery.split("&")
                 for (p in params) {
                     when {
                         p.startsWith("url=") -> targetUrl = URLDecoder.decode(p.removePrefix("url="), StandardCharsets.UTF_8.toString())
                         p.startsWith("orig=") -> originalUrl = URLDecoder.decode(p.removePrefix("orig="), StandardCharsets.UTF_8.toString())
+                        p.startsWith("token=") -> token = URLDecoder.decode(p.removePrefix("token="), StandardCharsets.UTF_8.toString())
                     }
                 }
 
-                if (targetUrl.isNullOrBlank()) {
-                    exchange.sendResponseHeaders(400, -1)
+                if (token != authToken) {
+                    exchange.sendResponseHeaders(403, -1)
+                    return
+                }
+
+                if (targetUrl.isNullOrBlank() || !isAllowedRemoteUrl(targetUrl)) {
+                    exchange.sendResponseHeaders(403, -1)
                     return
                 }
 

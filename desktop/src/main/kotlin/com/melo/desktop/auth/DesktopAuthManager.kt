@@ -73,6 +73,22 @@ object DesktopAuthManager {
                 put("sessionSecret", sessionSecret.orEmpty())
             }
             sessionFile.writeText(obj.toString(2))
+            restrictFilePermissions(sessionFile)
+        }
+    }
+
+    private fun restrictFilePermissions(file: File) {
+        runCatching {
+            val perms = java.util.EnumSet.of(
+                java.nio.file.attribute.PosixFilePermission.OWNER_READ,
+                java.nio.file.attribute.PosixFilePermission.OWNER_WRITE,
+            )
+            java.nio.file.Files.setPosixFilePermissions(file.toPath(), perms)
+        }.onFailure {
+            file.setReadable(false, false)
+            file.setReadable(true, true)
+            file.setWritable(false, false)
+            file.setWritable(true, true)
         }
     }
 
@@ -82,7 +98,7 @@ object DesktopAuthManager {
             .header("X-Appwrite-Project", PROJECT_ID)
             .header("X-Appwrite-Response-Format", "1.4.0")
         if (!sessionSecret.isNullOrBlank()) {
-            b.header("X-Appwrite-Key", sessionSecret!!)
+            b.header("X-Appwrite-Session", sessionSecret!!)
         }
         return b
     }
@@ -110,8 +126,8 @@ object DesktopAuthManager {
             userId = sessionObj.optString("userId")
             sessionSecret = sessionObj.optString("secret")
 
-            // Подтягиваем данные пользователя
-            fetchAccountInfo()
+            // Подтверждаем сессию реальным запросом GET /account до сохранения
+            fetchAccountInfo().getOrThrow()
             saveSession()
         }
     }
@@ -182,13 +198,36 @@ object DesktopAuthManager {
                     val uId = params["userId"]
                     val secret = params["secret"]
 
-                    if (!secret.isNullOrBlank()) {
-                        userId = uId
-                        sessionSecret = secret
-                        sessionId = "oauth_$secret"
-                        kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
-                            fetchAccountInfo()
-                            saveSession()
+                    if (!uId.isNullOrBlank() && !secret.isNullOrBlank()) {
+                        kotlinx.coroutines.runBlocking(Dispatchers.IO) {
+                            runCatching {
+                                val tokenBody = JSONObject().apply {
+                                    put("userId", uId)
+                                    put("secret", secret)
+                                }
+                                val req = Request.Builder()
+                                    .url("$ENDPOINT/account/sessions/token")
+                                    .header("X-Appwrite-Project", PROJECT_ID)
+                                    .header("X-Appwrite-Response-Format", "1.4.0")
+                                    .post(tokenBody.toString().toRequestBody(JSON_MEDIA))
+                                    .build()
+                                val resp = DesktopMeloNet.okHttpClient.newCall(req).execute()
+                                val respText = resp.body?.string().orEmpty()
+                                if (!resp.isSuccessful) error("Token exchange failed (${resp.code})")
+                                val sessionObj = JSONObject(respText)
+                                userId = sessionObj.optString("userId").ifBlank { uId }
+                                sessionId = sessionObj.optString("\$id")
+                                sessionSecret = sessionObj.optString("secret").ifBlank { secret }
+                                fetchAccountInfo().getOrThrow()
+                                saveSession()
+                            }.onFailure { err ->
+                                userId = null
+                                sessionId = null
+                                sessionSecret = null
+                                kotlinx.coroutines.CoroutineScope(Dispatchers.Main).launch {
+                                    onError(err.message ?: "OAuth session verification failed")
+                                }
+                            }
                         }
                     }
 
@@ -285,16 +324,19 @@ object DesktopAuthManager {
         }
     }
 
-    suspend fun fetchAccountInfo() = withContext(Dispatchers.IO) {
+    suspend fun fetchAccountInfo(): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
             val req = baseRequest("/account").get().build()
             val resp = DesktopMeloNet.okHttpClient.newCall(req).execute()
-            if (resp.isSuccessful) {
-                val obj = JSONObject(resp.body?.string().orEmpty())
-                email = obj.optString("email").takeIf { it.isNotBlank() } ?: email
-                name = obj.optString("name").takeIf { it.isNotBlank() } ?: name
-                userId = obj.optString("\$id").takeIf { it.isNotBlank() } ?: userId
+            val body = resp.body?.string().orEmpty()
+            if (!resp.isSuccessful) {
+                val msg = runCatching { JSONObject(body).optString("message") }.getOrNull()
+                error(msg?.ifBlank { null } ?: "Account check failed (${resp.code})")
             }
+            val obj = JSONObject(body)
+            email = obj.optString("email").takeIf { it.isNotBlank() } ?: email
+            name = obj.optString("name").takeIf { it.isNotBlank() } ?: name
+            userId = obj.optString("\$id").takeIf { it.isNotBlank() } ?: userId
         }
     }
 

@@ -526,12 +526,12 @@
 
     <!-- Privacy Policy -->
     <string name="pp_title">Privacy Policy</string>
-    <string name="pp_updated">Updated: April 2026</string>
+    <string name="pp_updated">Updated: December 2026</string>
     <string name="pp_s1_title">1. Overview</string>
     <string name="pp_s1_p1">This Privacy Policy explains how Melo (\"Application\") processes information when you use the app on Android.</string>
     <string name="pp_s2_title">2. Data We Process</string>
-    <string name="pp_s2_b1">Account (optional): if you sign in via email, Google, or Telegram, we store your account ID, name, and email (when provided) for profile and library sync. Passwords are never stored in plain text.</string>
-    <string name="pp_s2_b2">Library Sync (optional): when signed in, your playlists and favorites (track titles and links) are saved on the server for access across devices. Local audio files are never uploaded.</string>
+    <string name="pp_s2_b1">Account (optional): if you sign in via email or Google, we store your account ID, name, and email (when provided) for profile and library sync. Passwords are never stored in plain text.</string>
+    <string name="pp_s2_b2">Library Sync (optional): when signed in, your playlists and favorites (track titles and links) are saved on the server for access across devices. All synced playlists and favorites are private by default and only become public if you explicitly enable it. Local audio files are never uploaded.</string>
     <string name="pp_s2_b3">Music Map (optional): when you drop a track on the map, selected coordinates and track metadata are stored; the pin is visible to others. Location is requested only at that moment with your permission.</string>
     <string name="pp_s2_b4">Local Mode: playlists, favorites, history, downloaded, and imported tracks are stored strictly on your device.</string>
     <string name="pp_s2_p1">The Application contains no ads, does not track you, and never sells your data.</string>
@@ -543,7 +543,7 @@
     <string name="pp_s4_title">4. Third-Party Services</string>
     <string name="pp_s4_p1">The following third-party services are used strictly for technical functionality:</string>
     <string name="pp_s4_b1">Appwrite — cloud backend (account, library sync, map pins).</string>
-    <string name="pp_s4_b2">Google Sign-In — when you choose to sign in with Google.</string>
+    <string name="pp_s4_b2">Google Sign-In, YouTube / SoundCloud / Bandcamp (streaming), LRCLIB (lyrics), OpenStreetMap (map tiles), Cloudflare DoH (DNS), and GitHub / jsDelivr (update checks).</string>
     <string name="pp_s4_p2">Music is streamed from open public sources directly from your device; the Application does not host or store audio files on its servers.</string>
     <string name="pp_s5_title">5. Retention &amp; Deletion</string>
     <string name="pp_s5_p1">Account and synced library data are kept as long as your account exists. At any time you can:</string>

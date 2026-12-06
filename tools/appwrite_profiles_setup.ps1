@@ -26,12 +26,12 @@ Write-Host "Database id = $DbId" -ForegroundColor Cyan
 
 # ---- Collection: profiles ----
 Write-Host "Creating collection 'profiles'..." -ForegroundColor Green
-# Public read, only users create; per-document owner can edit.
+# Public read only; writes go through the server function so clients cannot spoof isDeveloper/isVerified.
 Api POST "/databases/$DbId/collections" @{
   collectionId = "profiles"
   name = "profiles"
   documentSecurity = $true
-  permissions = @('read("any")', 'create("users")')
+  permissions = @('read("any")')
 } | Out-Null
 
 $pp = "/databases/$DbId/collections/profiles"

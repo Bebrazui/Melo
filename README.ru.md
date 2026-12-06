@@ -14,7 +14,7 @@
 [![Звёзды](https://img.shields.io/github/stars/Bebrazui/Melo?style=for-the-badge&color=fbbc04&label=Stars)](https://github.com/Bebrazui/Melo/stargazers)
 
 [![Android](https://img.shields.io/badge/Android-8.0%2B%20(API%2026)-3ddc84?style=flat-square&logo=android&logoColor=white)](https://github.com/Bebrazui/Melo/releases/latest)
-[![Kotlin](https://img.shields.io/badge/Kotlin-2.1-7f52ff?style=flat-square&logo=kotlin&logoColor=white)](https://kotlinlang.org)
+[![Kotlin](https://img.shields.io/badge/Kotlin-2.0.21-7f52ff?style=flat-square&logo=kotlin&logoColor=white)](https://kotlinlang.org)
 [![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203%20Expressive-4285f4?style=flat-square&logo=jetpackcompose&logoColor=white)](https://developer.android.com/compose)
 [![Media3](https://img.shields.io/badge/AndroidX-Media3%20ExoPlayer-00875a?style=flat-square)](https://developer.android.com/media/media3)
 
@@ -38,7 +38,7 @@ Melo — открытый музыкальный плеер для Android (пл
 ### Интерфейс Material 3 Expressive
 - Пружинные анимации (`MotionScheme.expressive()`), морфинг кнопок и плавные переходы между экранами.
 - Режим вращающейся виниловой пластинки и полноэкранный плеер с палитрой под обложку трека.
-- Настраиваемый масштаб интерфейса (75%–135%) для телефонов, планшетов и автомобильных магнитол.
+- Настраиваемый масштаб интерфейса (75%–140%) для телефонов, планшетов и автомобильных магнитол.
 
 ### Локальный стриминг и стабильная сеть
 - Извлечение потоков YouTube Music и SoundCloud прямо на устройстве через NewPipe Extractor и InnerTube.
@@ -72,7 +72,7 @@ Melo — открытый музыкальный плеер для Android (пл
 
 | Слой | Технологии |
 |---|---|
-| Интерфейс | Jetpack Compose, Material 3 Expressive, Compose Navigation, Coil |
+| Интерфейс | Jetpack Compose, Material 3 Expressive, навигация на Compose State, Coil |
 | Воспроизведение | AndroidX Media3 (ExoPlayer), `MediaSessionService`, кастомный `AudioProcessor` |
 | Аудиоэффекты | Equalizer, Virtualizer, двухплеерный кроссфейд |
 | Экстракция | NewPipe Extractor, InnerTube API |

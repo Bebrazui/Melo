@@ -1,5 +1,5 @@
 # Adds privacy / role flags:
-#   playlists.isPublic (bool, default true), favorites.isPublic (bool, default true),
+#   playlists.isPublic (bool, default false), favorites.isPublic (bool, default false),
 #   profiles.isDeveloper (bool, default false), profiles.isVerified (bool, default false).
 # Run:  powershell -ExecutionPolicy Bypass -File tools\appwrite_privacy_setup.ps1
 
@@ -24,10 +24,28 @@ function Api($method, $path, $body) {
 }
 
 Write-Host "Adding boolean flags..." -ForegroundColor Green
-Api POST "/databases/$DbId/collections/playlists/attributes/boolean" @{ key="isPublic";    required=$false; default=$true } | Out-Null
-Api POST "/databases/$DbId/collections/favorites/attributes/boolean" @{ key="isPublic";    required=$false; default=$true } | Out-Null
+Api POST "/databases/$DbId/collections/playlists/attributes/boolean" @{ key="isPublic";    required=$false; default=$false } | Out-Null
+Api POST "/databases/$DbId/collections/favorites/attributes/boolean" @{ key="isPublic";    required=$false; default=$false } | Out-Null
+Api PATCH "/databases/$DbId/collections/playlists/attributes/boolean/isPublic" @{ required=$false; default=$false } | Out-Null
+Api PATCH "/databases/$DbId/collections/favorites/attributes/boolean/isPublic" @{ required=$false; default=$false } | Out-Null
 Api POST "/databases/$DbId/collections/profiles/attributes/boolean"  @{ key="isDeveloper"; required=$false; default=$false } | Out-Null
 Api POST "/databases/$DbId/collections/profiles/attributes/boolean"  @{ key="isVerified";  required=$false; default=$false } | Out-Null
+
+# Lock down existing playlists/favorites so legacy default=true docs aren't world-readable.
+foreach ($col in @("playlists", "favorites")) {
+  $list = Api GET "/databases/$DbId/collections/$col/documents?queries[]=limit(100)" $null
+  if ($list -and $list.documents) {
+    foreach ($doc in $list.documents) {
+      $owner = $doc.ownerId
+      if ($owner) {
+        Api PATCH "/databases/$DbId/collections/$col/documents/$($doc.'$id')" @{
+          data = @{ isPublic = $false }
+          permissions = @("read(`"user:$owner`")")
+        } | Out-Null
+      }
+    }
+  }
+}
 
 Write-Host ""
 Write-Host "DONE. Privacy/role flags added." -ForegroundColor Cyan

@@ -57,6 +57,7 @@ class MainActivity : ComponentActivity() {
         )
 
         lifecycleScope.launch(Dispatchers.IO) {
+            if (!com.melo.music.settings.AppSettings.seenWelcome) return@launch
             // Откладываем синхронизацию библиотеки на 10 секунд после старта,
             // чтобы не забивать сеть и ByeDPI во время первого запуска трека
             kotlinx.coroutines.delay(10000)

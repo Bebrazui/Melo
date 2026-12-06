@@ -24,8 +24,8 @@ data class Playlist(
     val id: String,
     val name: String,
     val tracks: List<TrackItem>,
-    /** Открытый плейлист виден другим пользователям. По умолчанию открыт. */
-    val isPublic: Boolean = true,
+    /** Открытый плейлист виден другим пользователям. По умолчанию приватный. */
+    val isPublic: Boolean = false,
 ) {
     /** Обложка плейлиста — обложка первого трека. */
     val coverUrl: String? get() = tracks.firstOrNull()?.thumbnailUrl
@@ -144,6 +144,19 @@ object PlaylistManager {
         }
     }
 
+    /** Удаляет облачные плейлисты и треки при выходе, оставляя только локальные файлы. */
+    fun clearCloudOnly() {
+        val localOnly = inMemoryPlaylists.mapNotNull { pl ->
+            val kept = pl.tracks.filter {
+                it.source == Source.LOCAL ||
+                    it.url.startsWith("content://") ||
+                    it.url.startsWith("file://")
+            }
+            if (kept.isEmpty()) null else pl.copy(tracks = kept, isPublic = false)
+        }
+        replaceAll(localOnly)
+    }
+
     fun setPublic(id: String, value: Boolean) {
         val idx = inMemoryPlaylists.indexOfFirst { it.id == id }
         if (idx < 0) return
@@ -250,7 +263,7 @@ object PlaylistManager {
                 id = obj.getString("id"),
                 name = obj.getString("name"),
                 tracks = parseTracks(obj.getJSONArray("tracks").toString()),
-                isPublic = obj.optBoolean("isPublic", true),
+                isPublic = obj.optBoolean("isPublic", false),
             )
         }
     }.getOrDefault(emptyList())

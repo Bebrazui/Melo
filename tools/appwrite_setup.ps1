@@ -48,6 +48,7 @@ Start-Sleep -Seconds 8
 Write-Host "Creating indexes..." -ForegroundColor Green
 Api POST "$p/indexes" @{ key="idx_lat"; type="key"; attributes=@("lat"); orders=@("ASC") } | Out-Null
 Api POST "$p/indexes" @{ key="idx_lng"; type="key"; attributes=@("lng"); orders=@("ASC") } | Out-Null
+Api POST "$p/indexes" @{ key="idx_owner"; type="key"; attributes=@("ownerId"); orders=@("ASC") } | Out-Null
 
 # 4) Permissions + document security
 Write-Host "Setting permissions (Read=Any, Create=Users)..." -ForegroundColor Green

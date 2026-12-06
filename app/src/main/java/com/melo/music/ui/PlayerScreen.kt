@@ -605,7 +605,8 @@ fun PlayerScreen(
         }
     }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(authVisible) {
+        if (authVisible && !com.melo.music.settings.AppSettings.seenWelcome) return@LaunchedEffect
         listLoading = true
         runCatching {
             com.melo.music.recommend.Recommender.generatePersonalizedRecommendations(
@@ -858,6 +859,12 @@ fun PlayerScreen(
                 if (newList.isEmpty()) {
                     playingList = newList
                     playingIndex = -1
+                    nowPlaying = null
+                    playerProvider()?.let { p ->
+                        p.stop()
+                        p.clearMediaItems()
+                    }
+                    com.melo.music.playback.PlaybackService.setQueue(emptyList(), 0)
                     return
                 }
                 val newIdx = index.coerceAtMost(newList.lastIndex)
@@ -868,6 +875,7 @@ fun PlayerScreen(
             index < playingIndex -> playingIndex -= 1
         }
         playingList = newList
+        com.melo.music.playback.PlaybackService.setQueue(newList, playingIndex)
         pushNextResolved(playingIndex)
     }
 
@@ -879,6 +887,7 @@ fun PlayerScreen(
         // Держим индекс на реально играющем треке.
         playingIndex = newList.indexOfFirst { it.url == nowPlaying?.url }
             .let { if (it >= 0) it else playingIndex.coerceIn(0, newList.lastIndex) }
+        com.melo.music.playback.PlaybackService.setQueue(newList, playingIndex)
         com.melo.music.playback.PlaybackService.clearNext()
         pushNextResolved(playingIndex)
     }

@@ -79,12 +79,16 @@ object FavoritesManager {
         initialized = true
     }
 
-    /** Открыты ли лайкнутые песни для других. */
-    fun isPublic(): Boolean = prefs?.getBoolean(KEY_PUBLIC, true) ?: true
+    /** Открыты ли лайкнутые песни для других. По умолчанию приватны. */
+    fun isPublic(): Boolean = prefs?.getBoolean(KEY_PUBLIC, false) ?: false
 
     fun setPublic(value: Boolean) {
         prefs?.edit()?.putBoolean(KEY_PUBLIC, value)?.apply()
         com.melo.music.sync.LibrarySync.onFavoritesChanged()
+    }
+
+    fun setPublicSilent(value: Boolean) {
+        prefs?.edit()?.putBoolean(KEY_PUBLIC, value)?.apply()
     }
 
     fun getAll(): MutableList<TrackItem> = ArrayList(inMemoryCache)
@@ -127,6 +131,17 @@ object FavoritesManager {
             dao.clearAll()
             dao.insertAll(list.map { FavoriteEntity.fromTrackItem(it) })
         }
+    }
+
+    /** Удаляет облачные треки при выходе, оставляя только локальные файлы. */
+    fun clearCloudOnly() {
+        val localOnly = inMemoryCache.filter {
+            it.source == Source.LOCAL ||
+                it.url.startsWith("content://") ||
+                it.url.startsWith("file://")
+        }
+        setPublicSilent(false)
+        replaceAll(localOnly)
     }
 
     private fun parseLegacyJson(json: String): List<TrackItem> = runCatching {

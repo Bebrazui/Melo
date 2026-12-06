@@ -78,22 +78,27 @@ class MeloApp : Application(), ImageLoaderFactory {
         com.melo.music.map.MapModeration.init(this)
         org.osmdroid.config.Configuration.getInstance().userAgentValue = packageName
         val appScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
-        appScope.launch {
-            runCatching { com.melo.music.map.AppwriteService.ensureSession() }
-            runCatching { com.melo.music.auth.AuthManager.refresh() }
+        // Не создаём анонимную Appwrite-сессию и не делаем сетевых прогревов до прохождения онбординга
+        // (или в локальном режиме без входа). Сессия для карты создаётся лениво при открытии карты.
+        if (com.melo.music.auth.AuthManager.loggedIn) {
+            appScope.launch {
+                runCatching { com.melo.music.auth.AuthManager.refresh() }
+            }
         }
         ByeDpiProxy.init(this)
         if (ByeDpiProxy.isEnabled() && ByeDpiProxy.getCommandLine().isNotBlank()) {
             appScope.launch { ByeDpiProxy.start() }
         }
-        appScope.launch {
-            runCatching { Extractor.ensureInit(this@MeloApp) }
-            runCatching { NewPipeResolver.ensureInit(this@MeloApp) }
-            // Добываем SoundCloud client_id с рабочих хостов (минуя soundcloud.com).
-            runCatching { SoundCloudFix.ensure(this@MeloApp) }
-            // Прогреваем SC-медиахосты: ByeDPI заранее подберёт стратегию, иначе
-            // первый трек ~15с ловит source error пока подбор идёт на лету.
-            runCatching { SoundCloudFix.warmUp() }
+        if (com.melo.music.settings.AppSettings.seenWelcome) {
+            appScope.launch {
+                runCatching { Extractor.ensureInit(this@MeloApp) }
+                runCatching { NewPipeResolver.ensureInit(this@MeloApp) }
+                // Добываем SoundCloud client_id с рабочих хостов (минуя soundcloud.com).
+                runCatching { SoundCloudFix.ensure(this@MeloApp) }
+                // Прогреваем SC-медиахосты: ByeDPI заранее подберёт стратегию, иначе
+                // первый трек ~15с ловит source error пока подбор идёт на лету.
+                runCatching { SoundCloudFix.warmUp() }
+            }
         }
     }
 

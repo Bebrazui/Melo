@@ -253,6 +253,7 @@ class PlaybackService : MediaSessionService() {
                 }
                 val t0 = System.currentTimeMillis()
                 try {
+                    val remoteIp = chain.connection()?.socket()?.inetAddress?.hostAddress
                     val resp = chain.proceed(req)
                     val dt = System.currentTimeMillis() - t0
                     if (host.contains("sndcdn") || host.contains("soundcloud")) {
@@ -262,14 +263,16 @@ class PlaybackService : MediaSessionService() {
                     if (resp.code !in 200..299) {
                         android.util.Log.e("MeloPlay", "HTTP ${resp.code} <- $tag")
                         com.melo.music.util.FileLog.e("MeloPlay", "HTTP ${resp.code} <- $tag")
-                        if (resp.code >= 500) {
-                            com.melo.music.net.MeloNet.markBadIp(host)
+                        if (resp.code >= 500 && remoteIp != null) {
+                            com.melo.music.net.MeloNet.markBadIp(remoteIp)
                         }
                     }
                     resp
                 } catch (e: Exception) {
                     val dt = System.currentTimeMillis() - t0
-                    com.melo.music.net.MeloNet.markBadIp(host)
+                    com.melo.music.net.MeloNet.markBadIp(
+                        chain.connection()?.socket()?.inetAddress?.hostAddress,
+                    )
                     android.util.Log.e("MeloPlay", "$host FAILED after ${dt}ms: ${e.javaClass.simpleName}: ${e.message}")
                     com.melo.music.util.FileLog.e("MeloPlay", "$host FAILED after ${dt}ms: ${e.javaClass.simpleName}: ${e.message}")
                     throw e
@@ -454,6 +457,23 @@ class PlaybackService : MediaSessionService() {
      * Управление с гарнитуры, Dynamic Island и системы:
      */
     private val mediaButtonCallback = object : MediaSession.Callback {
+        private val allowedPackages = setOf(
+            "com.android.systemui",
+            "com.android.bluetooth",
+            "com.google.android.projection.gearhead",
+        )
+
+        override fun onConnect(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+        ): MediaSession.ConnectionResult {
+            val pkg = controller.packageName
+            if (pkg != applicationContext.packageName && pkg !in allowedPackages) {
+                return MediaSession.ConnectionResult.reject()
+            }
+            return super.onConnect(session, controller)
+        }
+
         override fun onPlayerCommandRequest(
             session: MediaSession,
             controllerInfo: MediaSession.ControllerInfo,
@@ -476,6 +496,12 @@ class PlaybackService : MediaSessionService() {
             customCommand: androidx.media3.session.SessionCommand,
             args: android.os.Bundle,
         ): com.google.common.util.concurrent.ListenableFuture<androidx.media3.session.SessionResult> {
+            val pkg = controllerInfo.packageName
+            if (pkg != applicationContext.packageName && pkg != "com.android.systemui") {
+                return com.google.common.util.concurrent.Futures.immediateFuture(
+                    androidx.media3.session.SessionResult(androidx.media3.session.SessionError.ERROR_PERMISSION_DENIED)
+                )
+            }
             if (customCommand.customAction == "ACTION_TOGGLE_LIKE") {
                 handler.post { onToggleFavorite?.invoke() }
                 return com.google.common.util.concurrent.Futures.immediateFuture(
@@ -603,7 +629,11 @@ class PlaybackService : MediaSessionService() {
 
     private val endListener = object : Player.Listener {
         override fun onIsPlayingChanged(playing: Boolean) {
-            if (playing) requestServiceAudioFocus()
+            if (playing) {
+                requestServiceAudioFocus()
+            } else if (!pausedByAudioFocus && !crossfading && active.playbackState != Player.STATE_BUFFERING) {
+                abandonServiceAudioFocus()
+            }
             com.melo.music.widget.WidgetUpdater.setPlaying(applicationContext, playing)
         }
         override fun onPlayerError(error: androidx.media3.common.PlaybackException) {

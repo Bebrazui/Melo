@@ -13,6 +13,11 @@ object LocaleHelper {
     const val LANG_SYSTEM = "system"
     const val LANG_EN = "en"
     const val LANG_RU = "ru"
+    const val LANG_ES = "es"
+    const val LANG_FR = "fr"
+    const val LANG_HI = "hi"
+
+    val SUPPORTED_LANGS = setOf(LANG_EN, LANG_RU, LANG_ES, LANG_FR, LANG_HI)
 
     fun getSavedLanguage(context: Context): String =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -20,11 +25,9 @@ object LocaleHelper {
 
     fun resolveLangCode(context: Context? = null): String {
         val saved = context?.let { getSavedLanguage(it) } ?: com.melo.music.settings.AppSettings.appLanguage
-        return when (saved) {
-            LANG_EN -> LANG_EN
-            LANG_RU -> LANG_RU
-            else -> if (Locale.getDefault().language.equals(LANG_RU, ignoreCase = true)) LANG_RU else LANG_EN
-        }
+        if (saved in SUPPORTED_LANGS) return saved
+        val sys = Locale.getDefault().language.lowercase()
+        return if (sys in SUPPORTED_LANGS) sys else LANG_EN
     }
 
     fun wrap(base: Context): Context {
