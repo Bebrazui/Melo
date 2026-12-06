@@ -3,7 +3,9 @@ package com.melo.music.ui.theme
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
@@ -56,12 +58,29 @@ private val LightColors = lightColorScheme(
     primaryContainer = Color(0xFFE9DEFF),
     onPrimaryContainer = Color(0xFF22005D),
     secondary = Magenta,
+    onSecondary = Color.White,
     secondaryContainer = Color(0xFFFFD9E1),
+    onSecondaryContainer = Color(0xFF3E001A),
     tertiary = Teal,
+    onTertiary = Color.White,
     tertiaryContainer = Color(0xFFB6FFEF),
+    onTertiaryContainer = Color(0xFF00201A),
     background = Color(0xFFFBF8FF),
+    onBackground = Color(0xFF1C1B1F),
     surface = Color(0xFFFFFFFF),
+    onSurface = Color(0xFF1C1B1F),
     surfaceVariant = Color(0xFFEDE7F4),
+    onSurfaceVariant = Color(0xFF49454F),
+    surfaceContainerLow = Color(0xFFF6F2FA),
+    surfaceContainer = Color(0xFFF0EBF6),
+    surfaceContainerHigh = Color(0xFFEAE4F2),
+    surfaceContainerHighest = Color(0xFFE4DDEC),
+    outline = Color(0xFF79747E),
+    outlineVariant = Color(0xFFCAC4D0),
+    error = Color(0xFFB3261E),
+    onError = Color.White,
+    errorContainer = Color(0xFFF9DEDC),
+    onErrorContainer = Color(0xFF410E0B),
 )
 
 // Крупные «expressive»-скругления.
@@ -73,6 +92,7 @@ private val ExpressiveShapes = Shapes(
     extraLarge = RoundedCornerShape(36.dp),
 )
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MeloTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -90,6 +110,12 @@ fun MeloTheme(
     MaterialTheme(
         colorScheme = colorScheme,
         shapes = ExpressiveShapes,
-        content = content,
+        motionScheme = MotionScheme.expressive(),
+        content = {
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.foundation.LocalIndication provides M3EPressIndication,
+                content = content,
+            )
+        },
     )
 }

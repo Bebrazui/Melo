@@ -5,6 +5,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.lifecycle.lifecycleScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -51,8 +52,10 @@ class MainActivity : ComponentActivity() {
             ContextCompat.getMainExecutor(this),
         )
 
-        kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
-            kotlinx.coroutines.delay(2000)
+        lifecycleScope.launch(Dispatchers.IO) {
+            // Откладываем синхронизацию библиотеки на 10 секунд после старта,
+            // чтобы не забивать сеть и ByeDPI во время первого запуска трека
+            kotlinx.coroutines.delay(10000)
             com.melo.music.update.UpdateManager.checkForUpdates(this@MainActivity)
             if (com.melo.music.auth.YouTubeAccountManager.isLoggedIn) {
                 runCatching {
@@ -96,7 +99,7 @@ class MainActivity : ComponentActivity() {
                         onScRefresh = {
                             withContext(Dispatchers.IO) { SoundCloudFix.refresh(this@MainActivity) }
                         },
-                        onResolveAudioUrl = { url, query -> Extractor.resolveAudioUrl(this, url, query) },
+                        onResolveAudioUrl = { url, query, title, uploader -> Extractor.resolveAudioUrl(this, url, query, title, uploader) },
                         isCached = { url -> Extractor.isCached(url) },
                         onPrefetch = { url -> Extractor.prefetch(this, url) },
                         onInvalidateCache = { url -> Extractor.invalidate(url) },
@@ -127,14 +130,19 @@ class MainActivity : ComponentActivity() {
 
     private fun playResolved(track: ResolvedTrack) {
         PlaybackService.currentAudioStreamUrl = track.audioUrl
+        PlaybackService.setAltAudioStreams(track.altAudioUrls)
         val player = controller ?: return
-        val artist = track.artist ?: ""
+        val rawArtist = track.artist?.takeIf { it.isNotBlank() }
+        val cleanArtist = rawArtist?.let { com.melo.music.extractor.cleanArtistName(it) }
+            ?: com.melo.music.extractor.cleanArtistName(null, track.title)
+            ?: ""
+        val cleanTitle = com.melo.music.extractor.cleanTrackTitle(track.title, cleanArtist)
         val meta = MediaMetadata.Builder()
-            .setTitle(track.title)
-            .setDisplayTitle(track.title)
-            .setArtist(artist)
-            .setAlbumArtist(artist)
-            .setSubtitle(artist)
+            .setTitle(cleanTitle)
+            .setDisplayTitle(cleanTitle)
+            .setArtist(cleanArtist)
+            .setAlbumArtist(cleanArtist)
+            .setSubtitle(cleanArtist)
         track.thumbnailUrl?.let { meta.setArtworkUri(android.net.Uri.parse(it)) }
         val isHls = com.melo.music.extractor.isHlsUrl(track.audioUrl)
         val item = MediaItem.Builder()

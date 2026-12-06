@@ -102,28 +102,10 @@ object LocalStreamServer {
                     return
                 }
 
-                // ── 2. HEAD запрос: отдаем метаданные с корректным Content-Length ───────────
+                // ── 2. HEAD запрос: мгновенно отдаем метаданные без сетевого ожидания ───────
                 if (isHead) {
                     val headers = exchange.responseHeaders
-                    var cachedMeta = remoteMetaCache[targetUrl]
-                    if (cachedMeta == null) {
-                        runCatching {
-                            val probeReq = Request.Builder()
-                                .url(targetUrl)
-                                .head()
-                                .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
-                                .build()
-                            DesktopMeloNet.okHttpClient.newCall(probeReq).execute().use { probeResp ->
-                                val ct = probeResp.header("Content-Type")?.takeIf { it.isNotBlank() } ?: defaultContentType
-                                val cl = probeResp.header("Content-Length")?.toLongOrNull() ?: -1L
-                                if (cl > 0) {
-                                    val pair = Pair(ct, cl)
-                                    cachedMeta = pair
-                                    remoteMetaCache[targetUrl] = pair
-                                }
-                            }
-                        }
-                    }
+                    val cachedMeta = remoteMetaCache[targetUrl]
                     val cType = cachedMeta?.first ?: defaultContentType
                     val cLength = cachedMeta?.second ?: -1L
                     headers.set("Content-Type", cType)
@@ -196,10 +178,15 @@ object LocalStreamServer {
                 try {
                     response.body?.byteStream()?.use { input: InputStream ->
                         exchange.responseBody.use { output: OutputStream ->
-                            val buffer = ByteArray(64 * 1024)
+                            val buffer = ByteArray(32 * 1024)
                             var read: Int
+                            var isFirstChunk = true
                             while (input.read(buffer).also { read = it } != -1) {
                                 output.write(buffer, 0, read)
+                                if (isFirstChunk) {
+                                    output.flush()
+                                    isFirstChunk = false
+                                }
                             }
                             output.flush()
                         }
@@ -240,6 +227,11 @@ object LocalStreamServer {
                 val parts = rangeSpec.split("-")
                 val start = parts.getOrNull(0)?.toLongOrNull() ?: 0L
                 val end = parts.getOrNull(1)?.toLongOrNull() ?: (fileLength - 1L)
+                if (fileLength <= 0L || start < 0L || start >= fileLength || end < start) {
+                    headers.set("Content-Range", "bytes */$fileLength")
+                    exchange.sendResponseHeaders(416, -1)
+                    return
+                }
                 val clampedEnd = end.coerceAtMost(fileLength - 1L)
                 val rangeLen = (clampedEnd - start + 1L).coerceAtLeast(0L)
 

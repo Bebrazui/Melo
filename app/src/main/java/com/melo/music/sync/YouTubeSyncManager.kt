@@ -15,6 +15,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
@@ -68,6 +69,9 @@ object YouTubeSyncManager {
                     addedLikes++
                 }
             }
+            if (com.melo.music.settings.AppSettings.autoDownloadFavorites) {
+                com.melo.music.offline.TrackDownloader.downloadAll(context, FavoritesManager.getAll())
+            }
 
             onProgress("Поиск ваших плейлистов...")
             MeloLog.d("YouTubeSync", "Запрос списка плейлистов библиотеки...")
@@ -100,7 +104,7 @@ object YouTubeSyncManager {
         }
     }
 
-    private fun fetchLikedMusic(context: Context): List<TrackItem> {
+    private suspend fun fetchLikedMusic(context: Context): List<TrackItem> {
         val tracks = mutableListOf<TrackItem>()
         // Запрос через официальный InnerTube browse (VLLM или FEmusic_liked_videos) с авторизационными куками
         for (browseId in listOf("VLLM", "FEmusic_liked_videos")) {
@@ -108,9 +112,11 @@ object YouTubeSyncManager {
                 put("browseId", browseId)
             }
             val responseJson = postInnerTube(getBrowseUrl(), bodyJson) ?: continue
+            val hasShelf = hasPlaylistShelf(responseJson)
             parseTracksFromJson(context, responseJson, tracks)
-            if (tracks.isNotEmpty()) {
-                MeloLog.d("YouTubeSync", "Liked Music успешно получены через $browseId: ${tracks.size}")
+            MeloLog.d("YouTubeSync", "Liked Music через $browseId: ${tracks.size} (hasPlaylistShelf=$hasShelf)")
+            if (hasShelf || tracks.isNotEmpty()) {
+                // Если VLLM вернул валидный musicPlaylistShelfRenderer (даже пустой), не идём в FEmusic_liked_videos
                 break
             }
         }
@@ -174,14 +180,11 @@ object YouTubeSyncManager {
         return playlists
     }
 
-    private fun fetchPlaylistTracks(context: Context, browseId: String): List<TrackItem> {
+    private suspend fun fetchPlaylistTracks(context: Context, browseId: String): List<TrackItem> {
         val tracks = mutableListOf<TrackItem>()
         val playlistId = if (browseId.startsWith("VL")) browseId.removePrefix("VL") else browseId
         val viaNewPipe = runCatching {
-            val res = kotlinx.coroutines.runBlocking {
-                NewPipeResolver.importPlaylist(context, "https://music.youtube.com/playlist?list=$playlistId")
-            }
-            res.second
+            NewPipeResolver.importPlaylist(context, "https://music.youtube.com/playlist?list=$playlistId").second
         }.getOrNull()
 
         if (!viaNewPipe.isNullOrEmpty() && viaNewPipe.none { it.title == "Трек" || it.title == "Трек YouTube Music" }) {
@@ -196,93 +199,141 @@ object YouTubeSyncManager {
         return tracks
     }
 
-    private fun parseTracksFromJson(context: Context, root: JSONObject, out: MutableList<TrackItem>) {
-        val rootStr = root.toString()
-        val marker = "\"musicResponsiveListItemRenderer\":"
-        var idx = 0
-        while (true) {
-            val start = rootStr.indexOf(marker, idx)
-            if (start == -1) break
-            val sub = rootStr.substring(start + marker.length)
-            val chunk = sub.take(4000)
-
-            val videoIdMatch = Regex(""""videoId":"([a-zA-Z0-9_-]{11})"""").find(chunk)
-            if (videoIdMatch != null) {
-                val videoId = videoIdMatch.groupValues[1]
-
-                // Извлекаем все flexColumns
-                val colMarker = "\"musicResponsiveListItemFlexColumnRenderer\":"
-                val cols = mutableListOf<String>()
-                var colIdx = 0
-                while (true) {
-                    val cStart = chunk.indexOf(colMarker, colIdx)
-                    if (cStart == -1) break
-                    val cSub = chunk.substring(cStart + colMarker.length).take(1500)
-                    cols.add(cSub)
-                    colIdx = cStart + colMarker.length
-                }
-
-                var trackTitle: String? = null
-                var trackAuthor: String? = null
-
-                if (cols.isNotEmpty()) {
-                    // Первая колонка — ВСЕГДА название песни
-                    val titleRuns = Regex(""""text":"([^"]+)"""").findAll(cols[0]).map { it.groupValues[1] }.toList()
-                    trackTitle = titleRuns.firstOrNull { it.isNotBlank() && it != "•" }
-                }
-
-                if (cols.size > 1) {
-                    // Вторая колонка — исполнитель, альбом, просмотры, время
-                    val authorRuns = Regex(""""text":"([^"]+)"""").findAll(cols[1]).map { it.groupValues[1] }.toList()
-                    trackAuthor = authorRuns.firstOrNull { text ->
-                        text.isNotBlank() &&
-                            text != "•" &&
-                            text != "." &&
-                            text != trackTitle &&
-                            text != "YouTube Music" &&
-                            !text.matches(Regex("""\d+:\d+""")) &&
-                            !text.contains("просмотр", ignoreCase = true) &&
-                            !text.contains("воспроизведен", ignoreCase = true) &&
-                            !text.contains("views", ignoreCase = true) &&
-                            !text.contains("plays", ignoreCase = true)
+    private fun hasPlaylistShelf(node: Any?, depth: Int = 0): Boolean {
+        if (node == null || depth > 25) return false
+        return when (node) {
+            is JSONObject -> {
+                if (node.has("musicPlaylistShelfRenderer")) return true
+                val keys = node.keys()
+                while (keys.hasNext()) {
+                    val key = keys.next()
+                    if (key != "musicShelfRenderer" && key != "musicCarouselShelfRenderer" &&
+                        hasPlaylistShelf(node.opt(key), depth + 1)
+                    ) {
+                        return true
                     }
                 }
+                false
+            }
+            is JSONArray -> (0 until node.length()).any { hasPlaylistShelf(node.opt(it), depth + 1) }
+            else -> false
+        }
+    }
 
-                // Фолбэк на общий поиск runs
-                if (trackTitle.isNullOrBlank()) {
-                    val allTexts = Regex(""""text":"([^"]+)"""").findAll(chunk).map { it.groupValues[1] }.toList()
-                    val filtered = allTexts.filter { text ->
-                        text.isNotBlank() &&
-                            text != "•" &&
-                            text != "." &&
-                            text != "YouTube Music" &&
-                            !text.matches(Regex("""\d+:\d+""")) &&
-                            !text.contains("просмотр", ignoreCase = true) &&
-                            !text.contains("воспроизведен", ignoreCase = true)
+    internal fun extractPlaylistTracksFromBrowseJson(root: JSONObject): List<TrackItem> {
+        val out = mutableListOf<TrackItem>()
+        collectFromPlaylistShelves(root, out, depth = 0)
+        return out
+    }
+
+    private fun collectFromPlaylistShelves(node: Any?, out: MutableList<TrackItem>, depth: Int) {
+        if (node == null || depth > 25) return
+        when (node) {
+            is JSONObject -> {
+                node.optJSONObject("musicPlaylistShelfRenderer")?.let { shelf ->
+                    val contents = shelf.optJSONArray("contents") ?: JSONArray()
+                    for (i in 0 until contents.length()) {
+                        val item = contents.optJSONObject(i)
+                            ?.optJSONObject("musicResponsiveListItemRenderer")
+                            ?: continue
+                        parseResponsiveListItem(item)?.let { track ->
+                            if (out.none { it.url == track.url }) out.add(track)
+                        }
                     }
-                    trackTitle = filtered.firstOrNull() ?: "Трек"
-                    trackAuthor = filtered.drop(1).firstOrNull()
                 }
-
-                val finalTitle = trackTitle ?: "Трек"
-                val finalAuthor = trackAuthor?.takeIf { it.isNotBlank() && it != "." && it != "•" }
-
-                if (out.none { it.url == "https://music.youtube.com/watch?v=$videoId" }) {
-                    out.add(
-                        TrackItem(
-                            title = finalTitle,
-                            uploader = finalAuthor,
-                            url = "https://music.youtube.com/watch?v=$videoId",
-                            durationSeconds = 0,
-                            thumbnailUrl = "https://i.ytimg.com/vi/$videoId/hqdefault.jpg",
-                            source = Source.YOUTUBE_MUSIC,
-                            kind = ItemKind.TRACK
-                        )
-                    )
+                val keys = node.keys()
+                while (keys.hasNext()) {
+                    val key = keys.next()
+                    // Не заходим в musicShelfRenderer / musicCarouselShelfRenderer — там лежат рекомендации
+                    if (key != "musicPlaylistShelfRenderer" &&
+                        key != "musicShelfRenderer" &&
+                        key != "musicCarouselShelfRenderer"
+                    ) {
+                        collectFromPlaylistShelves(node.opt(key), out, depth + 1)
+                    }
                 }
             }
-            idx = start + marker.length
+            is JSONArray -> {
+                for (i in 0 until node.length()) {
+                    collectFromPlaylistShelves(node.opt(i), out, depth + 1)
+                }
+            }
         }
+    }
+
+    private fun parseResponsiveListItem(renderer: JSONObject): TrackItem? {
+        val videoId = extractVideoId(renderer) ?: return null
+        val flexColumns = renderer.optJSONArray("flexColumns")
+
+        val titleRuns = extractColumnRuns(flexColumns?.optJSONObject(0))
+        val trackTitle = titleRuns.firstOrNull { it.isNotBlank() && it != "•" }
+
+        val authorRuns = extractColumnRuns(flexColumns?.optJSONObject(1))
+        val typeDescriptors = setOf(
+            "композиция", "песня", "видео", "сингл", "альбом", "трек", "запись",
+            "song", "video", "track", "single", "album", "artist", "исполнитель"
+        )
+        val trackAuthor = authorRuns.firstOrNull { text ->
+            text.isNotBlank() &&
+                text != "•" &&
+                text != "." &&
+                text != "·" &&
+                text != trackTitle &&
+                text != "YouTube Music" &&
+                !typeDescriptors.contains(text.lowercase()) &&
+                !text.matches(Regex("""\d+:\d+""")) &&
+                !text.contains("просмотр", ignoreCase = true) &&
+                !text.contains("воспроизведен", ignoreCase = true) &&
+                !text.contains("views", ignoreCase = true) &&
+                !text.contains("plays", ignoreCase = true)
+        }
+
+        val finalTitle = trackTitle?.takeIf { it.isNotBlank() } ?: "Трек"
+        val finalAuthor = trackAuthor?.takeIf { it.isNotBlank() && it != "." && it != "•" }
+
+        return TrackItem(
+            title = finalTitle,
+            uploader = finalAuthor,
+            url = "https://music.youtube.com/watch?v=$videoId",
+            durationSeconds = 0,
+            thumbnailUrl = "https://i.ytimg.com/vi/$videoId/hqdefault.jpg",
+            source = Source.YOUTUBE_MUSIC,
+            kind = ItemKind.TRACK
+        )
+    }
+
+    private fun extractColumnRuns(columnObj: JSONObject?): List<String> {
+        val runs = columnObj
+            ?.optJSONObject("musicResponsiveListItemFlexColumnRenderer")
+            ?.optJSONObject("text")
+            ?.optJSONArray("runs")
+            ?: return emptyList()
+        return (0 until runs.length()).mapNotNull { i ->
+            runs.optJSONObject(i)?.optString("text")?.takeIf { it.isNotEmpty() }
+        }
+    }
+
+    private fun extractVideoId(renderer: JSONObject): String? {
+        val fromPlaylistItem = renderer.optJSONObject("playlistItemData")?.optString("videoId")
+        if (!fromPlaylistItem.isNullOrBlank() && fromPlaylistItem.length == 11) return fromPlaylistItem
+
+        val fromOverlay = renderer.optJSONObject("overlay")
+            ?.optJSONObject("musicItemThumbnailOverlayRenderer")
+            ?.optJSONObject("content")
+            ?.optJSONObject("musicPlayButtonRenderer")
+            ?.optJSONObject("playNavigationEndpoint")
+            ?.optJSONObject("watchEndpoint")
+            ?.optString("videoId")
+        if (!fromOverlay.isNullOrBlank() && fromOverlay.length == 11) return fromOverlay
+
+        val match = Regex(""""videoId":"([a-zA-Z0-9_-]{11})"""").find(renderer.toString())
+        return match?.groupValues?.get(1)
+    }
+
+    private suspend fun parseTracksFromJson(context: Context, root: JSONObject, out: MutableList<TrackItem>) {
+        out.addAll(extractPlaylistTracksFromBrowseJson(root).filter { parsed ->
+            out.none { it.url == parsed.url }
+        })
 
         // Если InnerTube отдал только videoId или названия все еще "Трек",
         // подтягиваем реальные метаданные через NewPipe для первых треков или недостающих
@@ -290,9 +341,7 @@ object YouTubeSyncManager {
             val item = out[i]
             if (item.title == "Трек" || item.title == "Трек YouTube Music" || item.uploader.isNullOrBlank()) {
                 val resolvedMeta = runCatching {
-                    kotlinx.coroutines.runBlocking {
-                        NewPipeResolver.resolveSingleTrack(context, item.url)
-                    }
+                    NewPipeResolver.resolveSingleTrack(context, item.url)
                 }.getOrNull()
                 if (resolvedMeta != null && resolvedMeta.title.isNotBlank()) {
                     out[i] = item.copy(

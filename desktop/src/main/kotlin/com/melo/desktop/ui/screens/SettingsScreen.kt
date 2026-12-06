@@ -95,11 +95,10 @@ fun SettingsScreen(
         var syncStatusMessage by remember { mutableStateOf<String?>(null) }
 
         Text(
-            text = "GOOGLE / YOUTUBE MUSIC",
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold,
+            text = "Google / YouTube Music",
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
             color = MeloPrimary,
-            letterSpacing = 1.sp,
         )
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -224,13 +223,100 @@ fun SettingsScreen(
 
         Spacer(modifier = Modifier.height(24.dp))
 
+        // ── Секция: Обход блокировок (DPI) ───────────────────────────────────
+        Text(
+            text = "Обход блокировок",
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = MeloPrimary,
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                .padding(20.dp),
+        ) {
+            var selectedEngine by DesktopStorage.dpiEngine
+
+            // 1. Автоматический выбор
+            DpiEngineOptionRow(
+                title = "Автоматически",
+                subtitle = "Zapret (если запущен) → ByeDPI → Прямое подключение",
+                selected = selectedEngine == DpiEngine.AUTO,
+                onSelect = {
+                    selectedEngine = DpiEngine.AUTO
+                    DesktopStorage.saveSettings()
+                },
+            )
+
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                modifier = Modifier.padding(vertical = 12.dp),
+            )
+
+            // 2. Zapret (только Windows)
+            if (ZapretManager.isWindows) {
+                DpiEngineOptionRow(
+                    title = "Запрет",
+                    subtitle = "Системная фильтрация через WinDivert",
+                    selected = selectedEngine == DpiEngine.ZAPRET,
+                    onSelect = {
+                        selectedEngine = DpiEngine.ZAPRET
+                        DesktopStorage.saveSettings()
+                    },
+                )
+
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                    modifier = Modifier.padding(vertical = 12.dp),
+                )
+            }
+
+            // 3. ByeDPI
+            DpiEngineOptionRow(
+                title = "ByeDPI",
+                subtitle = "Локальный SOCKS5 прокси без прав администратора",
+                selected = selectedEngine == DpiEngine.BYEDPI,
+                onSelect = {
+                    selectedEngine = DpiEngine.BYEDPI
+                    DesktopStorage.saveSettings()
+                    coroutineScope.launch(Dispatchers.IO) {
+                        if (!ByeDpiManager.isRunning()) {
+                            ByeDpiManager.start(DesktopStorage.byedpiCmd.value)
+                        }
+                    }
+                },
+            )
+
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                modifier = Modifier.padding(vertical = 12.dp),
+            )
+
+            // 4. Отключено
+            DpiEngineOptionRow(
+                title = "Отключено",
+                subtitle = "Прямое соединение без прокси и фильтрации",
+                selected = selectedEngine == DpiEngine.DISABLED,
+                onSelect = {
+                    selectedEngine = DpiEngine.DISABLED
+                    DesktopStorage.saveSettings()
+                },
+            )
+        }
+
+        Spacer(modifier = Modifier.height(24.dp))
+
         // ── Секция: Интеграции ────────────────────────────────────────────────
         Text(
-            text = "ИНТЕГРАЦИИ",
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold,
+            text = "Интеграции",
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
             color = MeloPrimary,
-            letterSpacing = 1.sp,
         )
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -283,11 +369,10 @@ fun SettingsScreen(
 
         // ── Секция: Кэш и данные ──────────────────────────────────────────────
         Text(
-            text = "ХРАНИЛИЩЕ И КЭШ",
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold,
+            text = "Хранилище и кэш",
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
             color = MeloPrimary,
-            letterSpacing = 1.sp,
         )
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -357,11 +442,10 @@ fun SettingsScreen(
 
         // ── Секция: О программе ───────────────────────────────────────────────
         Text(
-            text = "О ПРИЛОЖЕНИИ",
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold,
+            text = "О приложении",
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
             color = MeloPrimary,
-            letterSpacing = 1.sp,
         )
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -388,5 +472,49 @@ fun SettingsScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+    }
+}
+
+@Composable
+private fun DpiEngineOptionRow(
+    title: String,
+    subtitle: String,
+    selected: Boolean,
+    onSelect: () -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(onClick = onSelect)
+            .padding(vertical = 4.dp),
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = subtitle,
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        Spacer(modifier = Modifier.width(16.dp))
+
+        RadioButton(
+            selected = selected,
+            onClick = onSelect,
+            colors = RadioButtonDefaults.colors(
+                selectedColor = MeloPrimary,
+                unselectedColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+            ),
+        )
     }
 }

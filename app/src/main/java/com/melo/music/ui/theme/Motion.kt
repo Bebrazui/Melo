@@ -83,11 +83,100 @@ object Motion {
     /** Fade при переключении табов — половина таб-перехода, мс. */
     const val TAB_FADE_MS = 190
 
-    /** Пружина нажатия на карточках/кнопках. */
+    /** Пружина нажатия на карточках/кнопках (M3 Expressive: ~320ms, живой упругий отскок). */
     fun <T> pressSpring() = spring<T>(
-        dampingRatio = Spring.DampingRatioMediumBouncy,
-        stiffness = Spring.StiffnessMedium,
+        dampingRatio = 0.55f, // упругий пружинный овершут как в cubic-bezier(0.34, 1.85, 0.64, 1)
+        stiffness = 380f,
     )
+}
+
+/**
+ * Глобальная индикация нажатия Material 3 Expressive (пружинное сжатие + ripple).
+ * Подставляется через [androidx.compose.foundation.LocalIndication], благодаря чему
+ * ВСЕ стандартные кнопки (Button, FilledTonalButton, IconButton, Modifier.clickable и т.д.)
+ * автоматически получают упругое сжатие при тапе без ручного навешивания модификаторов.
+ */
+object M3EPressIndication : androidx.compose.foundation.IndicationNodeFactory {
+    override fun create(interactionSource: androidx.compose.foundation.interaction.InteractionSource): androidx.compose.ui.node.DelegatableNode {
+        return M3EPressNode(interactionSource)
+    }
+    override fun equals(other: Any?): Boolean = other === this
+    override fun hashCode(): Int = 314159
+}
+
+private class M3EPressNode(
+    private val interactionSource: androidx.compose.foundation.interaction.InteractionSource,
+) : androidx.compose.ui.node.DelegatingNode(), androidx.compose.ui.node.DrawModifierNode {
+    private val scale = androidx.compose.animation.core.Animatable(1f)
+
+    init {
+        val rippleIndication = androidx.compose.material3.ripple()
+        if (rippleIndication is androidx.compose.foundation.IndicationNodeFactory) {
+            delegate(rippleIndication.create(interactionSource))
+        }
+    }
+
+    override fun onAttach() {
+        coroutineScope.launch {
+            interactionSource.interactions.collect { interaction ->
+                when (interaction) {
+                    is androidx.compose.foundation.interaction.PressInteraction.Press -> {
+                        scale.animateTo(0.92f, Motion.pressSpring())
+                    }
+                    is androidx.compose.foundation.interaction.PressInteraction.Release,
+                    is androidx.compose.foundation.interaction.PressInteraction.Cancel -> {
+                        scale.animateTo(1f, Motion.pressSpring())
+                    }
+                }
+            }
+        }
+    }
+
+    override fun androidx.compose.ui.graphics.drawscope.ContentDrawScope.draw() {
+        val s = scale.value
+        if (s != 1f) {
+            drawContext.transform.scale(s, s, center)
+            try {
+                drawContent()
+            } finally {
+                drawContext.transform.scale(1f / s, 1f / s, center)
+            }
+        } else {
+            drawContent()
+        }
+    }
+}
+
+/**
+ * Press-scale и morphing в стиле Material 3 Expressive (по спецификации врпа.html):
+ * - Сжатие масштаба до [pressedScale] (0.88f для круглых кнопок, 0.92f для капсул)
+ * - Пружинный морфинг формы/скругления от [defaultRadius] до [pressedRadius] (круг 26dp -> скругленный квадрат 12-14dp)
+ */
+fun Modifier.m3ePress(
+    pressedScale: Float = 0.88f,
+    defaultRadius: androidx.compose.ui.unit.Dp = 26.dp,
+    pressedRadius: androidx.compose.ui.unit.Dp = 14.dp,
+    interactionSource: MutableInteractionSource? = null,
+): Modifier = composed {
+    val source = interactionSource ?: remember { MutableInteractionSource() }
+    val isPressed by source.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) pressedScale else 1f,
+        animationSpec = Motion.pressSpring(),
+        label = "m3eScale",
+    )
+    val cornerRadius by androidx.compose.animation.core.animateDpAsState(
+        targetValue = if (isPressed) pressedRadius else defaultRadius,
+        animationSpec = Motion.pressSpring(),
+        label = "m3eCornerRadius",
+    )
+    this
+        .graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+            clip = true
+            shape = RoundedCornerShape(cornerRadius)
+        }
 }
 
 /**
@@ -98,7 +187,7 @@ object Motion {
  * если он уже есть у компонента.
  */
 fun Modifier.pressScale(
-    pressedScale: Float = 0.96f,
+    pressedScale: Float = 0.93f,
     interactionSource: MutableInteractionSource? = null,
 ): Modifier = composed {
     val source = interactionSource ?: remember { MutableInteractionSource() }
@@ -111,6 +200,43 @@ fun Modifier.pressScale(
     graphicsLayer {
         scaleX = scale
         scaleY = scale
+    }
+}
+
+/**
+ * M3E пружинная анимация для лепестковых кнопок Sea (плавный непрерывный морфинг):
+ * пока кнопка зажата — плавно сжимается до [pressedScale] и непрерывно перетекает из цветка
+ * в скругленный квадрат через [MorphingCookieShape] с физикой пружины [Motion.pressSpring()].
+ */
+fun Modifier.m3eCookiePress(
+    petals: Int = 8,
+    amp: Float = 0.16f,
+    cornerRadiusDp: androidx.compose.ui.unit.Dp = 13.dp,
+    pressedScale: Float = 0.88f,
+    interactionSource: MutableInteractionSource? = null,
+): Modifier = composed {
+    val source = interactionSource ?: remember { MutableInteractionSource() }
+    val isPressed by source.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) pressedScale else 1f,
+        animationSpec = Motion.pressSpring(),
+        label = "m3eCookieScale",
+    )
+    val morphProgress by animateFloatAsState(
+        targetValue = if (isPressed) 1f else 0f,
+        animationSpec = Motion.pressSpring(),
+        label = "m3eCookieMorph",
+    )
+    this.graphicsLayer {
+        scaleX = scale
+        scaleY = scale
+        clip = true
+        shape = com.melo.music.ui.MorphingCookieShape(
+            petals = petals,
+            amp = amp,
+            cornerRadiusDp = cornerRadiusDp,
+            progress = morphProgress,
+        )
     }
 }
 

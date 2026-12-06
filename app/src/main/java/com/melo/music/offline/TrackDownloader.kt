@@ -38,19 +38,37 @@ object TrackDownloader {
     private const val DL_CHANNEL = "melo_downloads"
     private const val USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:128.0) Gecko/20100101 Firefox/128.0"
 
+    /** Расширения, в которых хранятся офлайн-треки (по реальному контейнеру файла). */
+    private val SUPPORTED_EXTENSIONS = listOf("mp3", "m4a", "webm", "ogg")
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val isBatchDownloading = AtomicBoolean(false)
 
     private val httpClient = OkHttpClient.Builder()
+        .dns(MeloNet.dns)
         .proxySelector(MeloNet.byedpiSelector)
+        .eventListener(MeloNet.connectFailureTracker)
         .protocols(listOf(Protocol.HTTP_1_1))
-        .connectTimeout(30, TimeUnit.SECONDS)
-        .readTimeout(120, TimeUnit.SECONDS)
-        .writeTimeout(60, TimeUnit.SECONDS)
+        .connectTimeout(4, TimeUnit.SECONDS)
+        .readTimeout(10, TimeUnit.SECONDS)
+        .writeTimeout(30, TimeUnit.SECONDS)
         .retryOnConnectionFailure(true)
         .addInterceptor { chain ->
             var req = chain.request()
             val host = req.url.host
+            if (host.contains("googlevideo.com")) {
+                val clientParam = req.url.queryParameter("c")?.uppercase()
+                val matchedUa = when (clientParam) {
+                    "ANDROID", "ANDROID_MUSIC", "ANDROID_TESTSUITE", "ANDROID_VR" ->
+                        "com.google.android.youtube/19.29.37 (Linux; U; Android 14) gzip"
+                    "IOS", "IOS_MUSIC" ->
+                        "com.google.ios.youtube/19.29.1 (iPhone16,2; U; CPU iOS 17_5_1 like Mac OS X)"
+                    else -> null
+                }
+                if (matchedUa != null) {
+                    req = req.newBuilder().header("User-Agent", matchedUa).build()
+                }
+            }
             if (com.melo.music.auth.YouTubeAccountManager.isLoggedIn) {
                 if (host.contains("youtube.com") && !host.contains("googlevideo.com")) {
                     com.melo.music.auth.YouTubeAccountManager.getCookies()?.let { cookies ->
@@ -107,18 +125,33 @@ object TrackDownloader {
         ensureChannel(context)
 
         try {
-            val filename = sanitizeFilename("${item.uploader ?: "Unknown"} - ${item.title}") + ".mp3"
+            val baseName = sanitizeFilename("${item.uploader ?: "Unknown"} - ${item.title}")
 
-            if (existsInMusic(context, filename)) {
-                if (batchIndex == null) toast(context, "Уже скачано")
-                return
+            // Уже скачан? Ищем по всем поддерживаемым расширениям.
+            for (ext in SUPPORTED_EXTENSIONS) {
+                val existingName = "$baseName.$ext"
+                val existingUri = OfflineManager.findUriInMusic(context, existingName)
+                if (existingUri != null) {
+                    if (OfflineManager.isPlayableLocal(context, existingUri)) {
+                        OfflineManager.add(item.url, existingUri, label)
+                        if (batchIndex == null) toast(context, "Уже скачано")
+                        return
+                    }
+                    // Битый файл (например, fMP4-склейка под видом .mp3) — вычищаем.
+                    com.melo.music.util.FileLog.w("MeloDownload", "Removing broken offline file: $existingName")
+                    OfflineManager.deleteLocal(context, existingUri)
+                }
             }
 
             val prefix = if (batchIndex != null && batchTotal != null) "[$batchIndex/$batchTotal] " else ""
             notifyProgress(context, notifId, "$prefix$label", "Получение ссылки...", 0, indeterminate = true)
 
             val fallbackQuery = listOfNotNull(item.title, item.uploader).joinToString(" ").takeIf { it.isNotBlank() }
-            val resolved: ResolvedTrack = Extractor.resolveAudioUrl(context, item.url, fallbackQuery)
+            // preferProgressive: для офлайна нужен цельный progressive-поток — HLS-сегменты
+            // SoundCloud склеиваются в нечитаемый Media3 файл.
+            val resolved: ResolvedTrack = Extractor.resolveAudioUrl(
+                context, item.url, fallbackQuery, item.title, item.uploader, preferProgressive = true,
+            )
 
             // 2. Скачивание обложки
             val artworkBytes: ByteArray? = item.thumbnailUrl?.takeIf { it.isNotBlank() }?.let { url ->
@@ -135,77 +168,126 @@ object TrackDownloader {
 
             notifyProgress(context, notifId, "$prefix$label", "Скачивание аудио...", 5, indeterminate = false)
 
-            // 4. Скачивание аудио (HLS или прогрессив MP3)
-            val isHls = com.melo.music.extractor.isHlsUrl(resolved.audioUrl)
+            // 4. Скачивание аудио (до 2 попыток: при таймауте/SOCKS пере-резолвим свежую ссылку)
+            var currentResolved = resolved
+            var mp3Bytes: ByteArray? = null
+            var lastDlError: Exception? = null
+            for (attempt in 1..2) {
+                try {
+                    val isHls = com.melo.music.extractor.isHlsUrl(currentResolved.audioUrl)
+                    mp3Bytes = if (isHls) {
+                        val playlistText = httpClient.newCall(
+                            Request.Builder().url(currentResolved.audioUrl).header("User-Agent", USER_AGENT).build()
+                        ).execute().use { resp ->
+                            if (!resp.isSuccessful) throw Exception("Ошибка загрузки HLS плейлиста: HTTP ${resp.code}")
+                            resp.body?.string() ?: throw Exception("Пустой HLS плейлист")
+                        }
+                        val segments = playlistText.lineSequence()
+                            .map { it.trim() }
+                            .filter { it.startsWith("http://") || it.startsWith("https://") }
+                            .toList()
+                        if (segments.isEmpty()) throw Exception("В HLS плейлисте нет аудио сегментов")
 
-            val mp3Bytes = if (isHls) {
-                val playlistText = httpClient.newCall(
-                    Request.Builder().url(resolved.audioUrl).header("User-Agent", USER_AGENT).build()
-                ).execute().use { resp ->
-                    if (!resp.isSuccessful) throw Exception("Ошибка загрузки HLS плейлиста: HTTP ${resp.code}")
-                    resp.body?.string() ?: throw Exception("Пустой HLS плейлист")
-                }
-                val segments = playlistText.lineSequence()
-                    .map { it.trim() }
-                    .filter { it.startsWith("http://") || it.startsWith("https://") }
-                    .toList()
-                if (segments.isEmpty()) throw Exception("В HLS плейлисте нет аудио сегментов")
+                        val initSegment = Regex("""#EXT-X-MAP:.*URI="([^"]+)"""")
+                            .find(playlistText)?.groupValues?.getOrNull(1)
 
-                val out = ByteArrayOutputStream()
-                val totalSegs = segments.size
-                segments.forEachIndexed { i, segUrl ->
-                    val segBytes = httpClient.newCall(
-                        Request.Builder().url(segUrl).header("User-Agent", USER_AGENT).build()
-                    ).execute().use { r ->
-                        if (!r.isSuccessful) throw Exception("Ошибка сегмента: HTTP ${r.code}")
-                        r.body?.bytes() ?: ByteArray(0)
-                    }
-                    out.write(segBytes)
-                    val pct = ((i + 1) * 90 / totalSegs) + 5
-                    val mbText = String.format(Locale.US, "Сегмент %d / %d (%.1f МБ)", i + 1, totalSegs, out.size() / 1048576f)
-                    notifyProgress(context, notifId, "$prefix$label", mbText, pct.coerceIn(5, 98), indeterminate = false)
-                }
-                out.toByteArray()
-            } else {
-                val mp3Request = Request.Builder()
-                    .url(resolved.audioUrl)
-                    .header("User-Agent", USER_AGENT)
-                    .build()
-
-                httpClient.newCall(mp3Request).execute().use { resp ->
-                    if (!resp.isSuccessful) throw Exception("Сервер вернул ошибку: HTTP ${resp.code}")
-                    val body = resp.body ?: throw Exception("Пустой ответ от сервера")
-                    val total = body.contentLength()
-                    val estimatedTotal = if (total > 0) total else (item.durationSeconds.coerceAtLeast(60) * 16_000L)
-                    val input = body.byteStream()
-                    val out = ByteArrayOutputStream()
-                    val buf = ByteArray(32 * 1024)
-                    var downloaded = 0L
-                    var lastPct = -1
-
-                    while (true) {
-                        val r = input.read(buf)
-                        if (r < 0) break
-                        out.write(buf, 0, r)
-                        downloaded += r
-
-                        val pct = ((downloaded * 100) / estimatedTotal).toInt().coerceIn(5, 98)
-                        if (pct >= lastPct + 4) {
-                            val mbText = if (total > 0) {
-                                String.format(Locale.US, "%.1f / %.1f МБ", downloaded / 1048576f, total / 1048576f)
-                            } else {
-                                String.format(Locale.US, "%.1f МБ", downloaded / 1048576f)
+                        val out = ByteArrayOutputStream()
+                        initSegment?.let { mapUrl ->
+                            runCatching {
+                                httpClient.newCall(
+                                    Request.Builder().url(mapUrl).header("User-Agent", USER_AGENT).build()
+                                ).execute().use { r ->
+                                    if (r.isSuccessful) out.write(r.body?.bytes() ?: ByteArray(0))
+                                }
                             }
-                            notifyProgress(context, notifId, "$prefix$label", mbText, pct, indeterminate = false)
-                            lastPct = pct
+                        }
+                        val totalSegs = segments.size
+                        segments.forEachIndexed { i, segUrl ->
+                            val segBytes = httpClient.newCall(
+                                Request.Builder().url(segUrl).header("User-Agent", USER_AGENT).build()
+                            ).execute().use { r ->
+                                if (!r.isSuccessful) throw Exception("Ошибка сегмента: HTTP ${r.code}")
+                                r.body?.bytes() ?: ByteArray(0)
+                            }
+                            out.write(segBytes)
+                            val pct = ((i + 1) * 90 / totalSegs) + 5
+                            val mbText = String.format(Locale.US, "Сегмент %d / %d (%.1f МБ)", i + 1, totalSegs, out.size() / 1048576f)
+                            notifyProgress(context, notifId, "$prefix$label", mbText, pct.coerceIn(5, 98), indeterminate = false)
+                        }
+                        out.toByteArray()
+                    } else {
+                        val mp3Request = Request.Builder()
+                            .url(currentResolved.audioUrl)
+                            .header("User-Agent", USER_AGENT)
+                            .header("Connection", "close")
+                            .build()
+
+                        httpClient.newCall(mp3Request).execute().use { resp ->
+                            if (!resp.isSuccessful) throw Exception("Сервер вернул ошибку: HTTP ${resp.code}")
+                            val body = resp.body ?: throw Exception("Пустой ответ от сервера")
+                            val total = body.contentLength()
+                            val estimatedTotal = if (total > 0) total else (item.durationSeconds.coerceAtLeast(60) * 16_000L)
+                            val input = body.byteStream()
+                            val out = ByteArrayOutputStream()
+                            val buf = ByteArray(32 * 1024)
+                            var downloaded = 0L
+                            var lastPct = -1
+
+                            while (true) {
+                                val r = input.read(buf)
+                                if (r < 0) break
+                                out.write(buf, 0, r)
+                                downloaded += r
+
+                                val pct = ((downloaded * 100) / estimatedTotal).toInt().coerceIn(5, 98)
+                                if (pct >= lastPct + 4) {
+                                    val mbText = if (total > 0) {
+                                        String.format(Locale.US, "%.1f / %.1f МБ", downloaded / 1048576f, total / 1048576f)
+                                    } else {
+                                        String.format(Locale.US, "%.1f МБ", downloaded / 1048576f)
+                                    }
+                                    notifyProgress(context, notifId, "$prefix$label", mbText, pct, indeterminate = false)
+                                    lastPct = pct
+                                }
+                            }
+                            out.toByteArray()
                         }
                     }
-                    out.toByteArray()
+                    break
+                } catch (e: Exception) {
+                    lastDlError = e
+                    com.melo.music.util.FileLog.w("MeloDownload", "Attempt $attempt failed for '$label': ${e.javaClass.simpleName}: ${e.message}")
+                    if (attempt == 1) {
+                        val altUrl = resolved.altAudioUrls.firstOrNull()
+                        if (altUrl != null && altUrl != currentResolved.audioUrl) {
+                            notifyProgress(context, notifId, "$prefix$label", "Пробуем другой поток...", 5, indeterminate = true)
+                            currentResolved = currentResolved.copy(audioUrl = altUrl)
+                        } else {
+                            notifyProgress(context, notifId, "$prefix$label", "Повторное подключение...", 5, indeterminate = true)
+                            currentResolved = Extractor.resolveAudioUrl(
+                                context, item.url, fallbackQuery, item.title, item.uploader, preferProgressive = true,
+                            )
+                        }
+                    }
                 }
             }
+            val finalAudioBytes = mp3Bytes ?: throw (lastDlError ?: Exception("Не удалось скачать аудио"))
 
-            // 5. Сохранение в общую папку Music/Melo
-            val savedUri = saveToMusic(context, filename, id3 + mp3Bytes)
+            // 5. Определяем реальный контейнер потока и сохраняем в Music/Melo.
+            // Раньше сюда всегда дописывался ID3-тег и файл назывался .mp3 с MIME audio/mpeg —
+            // для WebM/fMP4 это ломало файл, и Media3 отдавал 3003 (контейнер не поддерживается).
+            val format = AudioContainer.detect(finalAudioBytes)
+            if (!format.isPlayable) {
+                throw Exception("Аудио в неподдерживаемом формате (повреждённый поток)")
+            }
+            val filename = "$baseName.${format.extension}"
+            // ID3-тег умеет читать только MP3; для остальных контейнеров он ломает файл.
+            val payload = if (format == AudioFormat.MP3) id3 + finalAudioBytes else finalAudioBytes
+            com.melo.music.util.FileLog.d(
+                "MeloDownload",
+                "Saving ${format.extension} for '$label' (${payload.size} bytes)",
+            )
+            val savedUri = saveToMusic(context, filename, payload, format.mimeType)
 
             // 6. Добавление в OfflineManager
             if (savedUri != null) {
@@ -265,40 +347,62 @@ object TrackDownloader {
     private fun sanitizeFilename(s: String): String =
         s.replace(Regex("""[\\/:*?"<>|]"""), "_").trim()
 
-    private fun existsInMusic(context: Context, filename: String): Boolean {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val collection = MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-            val projection = arrayOf(MediaStore.Audio.Media._ID)
-            val selection = "${MediaStore.Audio.Media.DISPLAY_NAME}=? AND " +
-                "${MediaStore.Audio.Media.RELATIVE_PATH} LIKE ?"
-            val args = arrayOf(filename, "%${Environment.DIRECTORY_MUSIC}/$MELO_DIR%")
-            return runCatching {
-                context.contentResolver.query(collection, projection, selection, args, null)
-                    ?.use { it.count > 0 } ?: false
-            }.getOrDefault(false)
-        }
-        val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), MELO_DIR)
-        return File(dir, filename).exists()
-    }
-
-    private fun saveToMusic(context: Context, filename: String, bytes: ByteArray): String? {
+    private fun saveToMusic(context: Context, filename: String, bytes: ByteArray, mimeType: String): String? {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val resolver = context.contentResolver
-            val collection = MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-            val values = ContentValues().apply {
-                put(MediaStore.Audio.Media.DISPLAY_NAME, filename)
-                put(MediaStore.Audio.Media.MIME_TYPE, "audio/mpeg")
-                put(MediaStore.Audio.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MUSIC}/$MELO_DIR")
-                put(MediaStore.Audio.Media.IS_PENDING, 1)
+            // MediaStore.Audio.Media на Android 10+ отклоняет audio/webm (Unsupported MIME type audio/webm).
+            // Для webm (и при отказе Audio-таблицы) сохраняем в MediaStore.Downloads/Melo — Media3 читает content:// URI так же.
+            val useDownloadsOnly = mimeType.equals("audio/webm", ignoreCase = true)
+            val uri = if (!useDownloadsOnly) {
+                val audioCollection = MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+                val audioValues = ContentValues().apply {
+                    put(MediaStore.Audio.Media.DISPLAY_NAME, filename)
+                    put(MediaStore.Audio.Media.MIME_TYPE, mimeType)
+                    put(MediaStore.Audio.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MUSIC}/$MELO_DIR")
+                    put(MediaStore.Audio.Media.IS_PENDING, 1)
+                }
+                try {
+                    resolver.insert(audioCollection, audioValues)
+                } catch (_: IllegalArgumentException) {
+                    null
+                }
+            } else {
+                null
             }
-            val uri = resolver.insert(collection, values)
+
+            if (uri != null) {
+                try {
+                    resolver.openOutputStream(uri)?.use { it.write(bytes) }
+                        ?: throw Exception("Не удалось открыть поток записи MediaStore")
+                    val done = ContentValues().apply { put(MediaStore.Audio.Media.IS_PENDING, 0) }
+                    resolver.update(uri, done, null, null)
+                    return uri.toString()
+                } catch (e: Exception) {
+                    runCatching { resolver.delete(uri, null, null) }
+                    throw e
+                }
+            }
+
+            val dlCollection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+            val dlValues = ContentValues().apply {
+                put(MediaStore.Downloads.DISPLAY_NAME, filename)
+                put(MediaStore.Downloads.MIME_TYPE, mimeType)
+                put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/$MELO_DIR")
+                put(MediaStore.Downloads.IS_PENDING, 1)
+            }
+            val dlUri = resolver.insert(dlCollection, dlValues)
                 ?: throw Exception("MediaStore не вернул URI")
-            resolver.openOutputStream(uri)?.use { it.write(bytes) }
-                ?: throw Exception("Не удалось открыть поток записи MediaStore")
-            values.clear()
-            values.put(MediaStore.Audio.Media.IS_PENDING, 0)
-            resolver.update(uri, values, null, null)
-            return uri.toString()
+            try {
+                resolver.openOutputStream(dlUri)?.use { it.write(bytes) }
+                    ?: throw Exception("Не удалось открыть поток записи MediaStore")
+                dlValues.clear()
+                dlValues.put(MediaStore.Downloads.IS_PENDING, 0)
+                resolver.update(dlUri, dlValues, null, null)
+                return dlUri.toString()
+            } catch (e: Exception) {
+                runCatching { resolver.delete(dlUri, null, null) }
+                throw e
+            }
         } else {
             val dir = File(
                 Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC),
@@ -308,7 +412,7 @@ object TrackDownloader {
             val file = File(dir, filename)
             file.writeBytes(bytes)
             android.media.MediaScannerConnection.scanFile(
-                context, arrayOf(file.absolutePath), arrayOf("audio/mpeg"), null,
+                context, arrayOf(file.absolutePath), arrayOf(mimeType), null,
             )
             return android.net.Uri.fromFile(file).toString()
         }

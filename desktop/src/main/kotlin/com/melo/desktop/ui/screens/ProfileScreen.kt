@@ -247,32 +247,6 @@ fun ProfileScreen(
                         )
                     }
                 }
-
-                Surface(
-                    shape = CircleShape,
-                    color = if (isAnyLoggedIn) MeloPrimary.copy(alpha = 0.15f) else CardSurface,
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(8.dp)
-                                .clip(CircleShape)
-                                .background(if (isAnyLoggedIn) MeloPrimary else Color(0xFFE57373))
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = if (isYtLoggedIn) "YouTube Connected"
-                            else if (isMeloLoggedIn) "Melo Cloud Active"
-                            else "Автономный режим",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (isAnyLoggedIn) MeloPrimary else MeloTextSub,
-                        )
-                    }
-                }
             }
         }
 
@@ -403,28 +377,31 @@ fun ProfileScreen(
                             },
                             enabled = !isSyncing,
                             shape = CircleShape,
-                            colors = ButtonDefaults.buttonColors(containerColor = MeloPrimary),
-                            contentPadding = PaddingValues(horizontal = 26.dp, vertical = 14.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MeloPrimary.copy(alpha = 0.20f),
+                                contentColor = MeloPrimary,
+                            ),
+                            contentPadding = PaddingValues(horizontal = 22.dp, vertical = 12.dp),
                         ) {
                             if (isSyncing) {
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(16.dp),
-                                    color = MeloOnPrimary,
+                                    color = MeloPrimary,
                                     strokeWidth = 2.dp,
                                 )
                             } else {
                                 Icon(
                                     imageVector = Icons.Rounded.Sync,
                                     contentDescription = null,
-                                    tint = MeloOnPrimary,
+                                    tint = MeloPrimary,
                                     modifier = Modifier.size(18.dp),
                                 )
                             }
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = if (isSyncing) "Синхронизация..." else "Синхронизировать",
-                                color = MeloOnPrimary,
-                                fontWeight = FontWeight.Black,
+                                color = MeloPrimary,
+                                fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp,
                             )
                         }
@@ -681,7 +658,7 @@ fun ProfileScreen(
                         ) {
                             ExpressiveSplitPill(
                                 count = "${favorites.size}",
-                                label = "LIKED",
+                                label = "Избранное",
                                 icon = Icons.Rounded.Favorite,
                                 onClick = onOpenFavorites,
                                 modifier = Modifier.weight(1f),
@@ -689,7 +666,7 @@ fun ProfileScreen(
 
                             ExpressiveSplitPill(
                                 count = "${playlists.size}",
-                                label = "LISTS",
+                                label = "Плейлисты",
                                 icon = Icons.AutoMirrored.Rounded.QueueMusic,
                                 onClick = onOpenPlaylists,
                                 modifier = Modifier.weight(1f),
@@ -697,7 +674,7 @@ fun ProfileScreen(
 
                             ExpressiveSplitPill(
                                 count = "${history.size}",
-                                label = "HISTORY",
+                                label = "История",
                                 icon = Icons.Rounded.History,
                                 onClick = onOpenHistory,
                                 modifier = Modifier.weight(1f),
@@ -705,128 +682,56 @@ fun ProfileScreen(
                         }
                     }
 
-                    // Виджет 2: Асимметричный Teardrop виджет + Быстрые действия
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    // Виджет 2: Быстрые действия плеера
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(ExpressiveTileShape)
+                            .background(CardSurface)
+                            .padding(14.dp)
                     ) {
-                        // Асимметричный каплевидный виджет статуса (Teardrop shape)
-                        Box(
-                            modifier = Modifier
-                                .weight(1.1f)
-                                .clip(TeardropWidgetShape)
-                                .background(CardSurface)
-                                .padding(20.dp)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Column {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    // 12-лепестковое облако виджета
-                                    Box(
-                                        modifier = Modifier
-                                            .size(42.dp)
-                                            .clip(ScallopedFlowerShape(lobes = 12, depth = 0.12f))
-                                            .background(MeloPrimary.copy(alpha = 0.18f)),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.GraphicEq,
-                                            contentDescription = null,
-                                            tint = MeloPrimary,
-                                            modifier = Modifier.size(20.dp),
-                                        )
+                            ExpressiveMiniIconBtn(
+                                icon = Icons.Rounded.Shuffle,
+                                active = DesktopAudioPlayer.isShuffle,
+                                onClick = { DesktopAudioPlayer.toggleShuffle() }
+                            )
+                            ExpressiveMiniIconBtn(
+                                icon = Icons.Rounded.Repeat,
+                                active = DesktopAudioPlayer.repeatMode != DesktopAudioPlayer.RepeatMode.OFF,
+                                onClick = { DesktopAudioPlayer.toggleRepeatMode() }
+                            )
+                            ExpressiveMiniIconBtn(
+                                icon = Icons.Rounded.Sync,
+                                active = isSyncing,
+                                onClick = {
+                                    if (!isSyncing && isYtLoggedIn) {
+                                        isSyncing = true
+                                        scope.launch {
+                                            DesktopYouTubeSyncManager.syncLibrary()
+                                            isSyncing = false
+                                        }
+                                    } else if (!isYtLoggedIn) {
+                                        onOpenAuth()
                                     }
-
-                                    Text(
-                                        text = currentTimeStr,
-                                        fontSize = 18.sp,
-                                        fontWeight = FontWeight.Black,
-                                        color = MeloTextWhite,
-                                    )
                                 }
-
-                                Spacer(modifier = Modifier.height(16.dp))
-
-                                Text(
-                                    text = "YouTube Sync",
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MeloTextWhite,
-                                )
-
-                                Spacer(modifier = Modifier.height(3.dp))
-
-                                Text(
-                                    text = syncStatusText ?: if (isYtLoggedIn) "Библиотека активна" else "Ожидание входа",
-                                    fontSize = 12.sp,
-                                    color = if (isYtLoggedIn) MeloPrimary else MeloTextSub,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-
-                        // Кластер быстрых действий 2x2
-                        Box(
-                            modifier = Modifier
-                                .weight(0.9f)
-                                .clip(ExpressiveTileShape)
-                                .background(CardSurface)
-                                .padding(14.dp)
-                        ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                ) {
-                                    ExpressiveMiniIconBtn(
-                                        icon = Icons.Rounded.Shuffle,
-                                        active = DesktopAudioPlayer.isShuffle,
-                                        onClick = { DesktopAudioPlayer.toggleShuffle() }
-                                    )
-                                    ExpressiveMiniIconBtn(
-                                        icon = Icons.Rounded.Repeat,
-                                        active = DesktopAudioPlayer.repeatMode != DesktopAudioPlayer.RepeatMode.OFF,
-                                        onClick = { DesktopAudioPlayer.toggleRepeatMode() }
-                                    )
+                            )
+                            ExpressiveMiniIconBtn(
+                                icon = if (isAnyLoggedIn) Icons.AutoMirrored.Rounded.Logout else Icons.AutoMirrored.Rounded.Login,
+                                active = false,
+                                onClick = {
+                                    if (isAnyLoggedIn) {
+                                        DesktopYouTubeAuthManager.logout()
+                                        scope.launch { DesktopAuthManager.logout() }
+                                    } else {
+                                        onOpenAuth()
+                                    }
                                 }
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                ) {
-                                    ExpressiveMiniIconBtn(
-                                        icon = Icons.Rounded.Sync,
-                                        active = isSyncing,
-                                        onClick = {
-                                            if (!isSyncing && isYtLoggedIn) {
-                                                isSyncing = true
-                                                scope.launch {
-                                                    DesktopYouTubeSyncManager.syncLibrary()
-                                                    isSyncing = false
-                                                }
-                                            } else if (!isYtLoggedIn) {
-                                                onOpenAuth()
-                                            }
-                                        }
-                                    )
-                                    ExpressiveMiniIconBtn(
-                                        icon = if (isAnyLoggedIn) Icons.AutoMirrored.Rounded.Logout else Icons.AutoMirrored.Rounded.Login,
-                                        active = false,
-                                        onClick = {
-                                            if (isAnyLoggedIn) {
-                                                DesktopYouTubeAuthManager.logout()
-                                                scope.launch { DesktopAuthManager.logout() }
-                                            } else {
-                                                onOpenAuth()
-                                            }
-                                        }
-                                    )
-                                }
-                            }
+                            )
                         }
                     }
                 }

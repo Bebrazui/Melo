@@ -18,6 +18,7 @@ import com.melo.music.history.HistoryManager
 import com.melo.music.lyrics.LyricsRepository
 import com.melo.music.playlists.PlaylistManager
 import com.melo.music.recommend.Recommender
+import kotlinx.coroutines.launch
 import okhttp3.Dispatcher
 import okhttp3.OkHttpClient
 import okhttp3.ResponseBody.Companion.toResponseBody
@@ -44,6 +45,7 @@ class MeloApp : Application(), ImageLoaderFactory {
         com.melo.music.util.FileLog.i("MeloApp", "Application started")
         StreamCacheStore.init(this)
         FavoritesManager.init(this)
+        com.melo.music.artists.ArtistSubscriptionManager.init(this)
         PlaylistManager.init(this)
         com.melo.music.auth.LoginGuard.init(this)
         com.melo.music.auth.AuthManager.init(this)
@@ -52,7 +54,6 @@ class MeloApp : Application(), ImageLoaderFactory {
         HistoryManager.init(this)
         EqualizerManager.init(this)
         LyricsRepository.init(this)
-        StreamCacheStore.init(this)
         com.melo.music.offline.OfflineManager.init(this)
         com.melo.music.settings.AppSettings.init(this)
         com.melo.music.ui.sound.ClickFeedback.init(this)
@@ -61,25 +62,24 @@ class MeloApp : Application(), ImageLoaderFactory {
         com.melo.music.map.AppwriteService.init(this)
         com.melo.music.map.MapModeration.init(this)
         org.osmdroid.config.Configuration.getInstance().userAgentValue = packageName
-        Thread {
-            kotlinx.coroutines.runBlocking {
-                runCatching { com.melo.music.map.AppwriteService.ensureSession() }
-                runCatching { com.melo.music.auth.AuthManager.refresh() }
-            }
-        }.start()
+        val appScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
+        appScope.launch {
+            runCatching { com.melo.music.map.AppwriteService.ensureSession() }
+            runCatching { com.melo.music.auth.AuthManager.refresh() }
+        }
         ByeDpiProxy.init(this)
         if (ByeDpiProxy.isEnabled() && ByeDpiProxy.getCommandLine().isNotBlank()) {
-            Thread { ByeDpiProxy.start() }.start()
+            appScope.launch { ByeDpiProxy.start() }
         }
-        Thread {
-            runCatching { Extractor.ensureInit(this) }
-            runCatching { NewPipeResolver.ensureInit(this) }
+        appScope.launch {
+            runCatching { Extractor.ensureInit(this@MeloApp) }
+            runCatching { NewPipeResolver.ensureInit(this@MeloApp) }
             // Добываем SoundCloud client_id с рабочих хостов (минуя soundcloud.com).
-            runCatching { SoundCloudFix.ensure(this) }
+            runCatching { SoundCloudFix.ensure(this@MeloApp) }
             // Прогреваем SC-медиахосты: ByeDPI заранее подберёт стратегию, иначе
             // первый трек ~15с ловит source error пока подбор идёт на лету.
             runCatching { SoundCloudFix.warmUp() }
-        }.start()
+        }
     }
 
     /**
@@ -109,27 +109,19 @@ class MeloApp : Application(), ImageLoaderFactory {
                 val sc = host.contains("sndcdn") || host.contains("soundcloud")
                 val origUrl = origReq.url.toString()
 
-                val isAvatar = origUrl.contains("/avatars-")
+                val isAvatar = origUrl.contains("/avatars-") || origUrl.contains("avatar")
+                val isDefaultAvatar = origUrl.contains("default_avatar")
                 val is500 = origUrl.contains("-t500x500.")
-                val is300 = origUrl.contains("-t300x300.")
-                val primaryUrl = if (sc) {
-                    if (isAvatar) {
-                        if (!is300) {
-                            origUrl.replace(Regex("-(?:large|badge|small|mini|t500x500)\\.(jpg|jpeg|png)"), "-t300x300.$1")
-                        } else {
-                            origUrl
-                        }
+                val primaryUrl = if (sc && !isDefaultAvatar) {
+                    if (!is500) {
+                        origUrl.replace(Regex("-(?:large|badge|small|mini|t300x300)\\.(jpg|jpeg|png)"), "-t500x500.$1")
                     } else {
-                        if (!is500) {
-                            origUrl.replace(Regex("-(?:large|badge|small|mini|t300x300)\\.(jpg|jpeg|png)"), "-t500x500.$1")
-                        } else {
-                            origUrl
-                        }
+                        origUrl
                     }
                 } else {
                     origUrl
                 }
-                val fallbackUrl = if (sc) {
+                val fallbackUrl = if (sc && !isDefaultAvatar && (is500 || primaryUrl != origUrl)) {
                     primaryUrl.replace("-t500x500.", "-large.").replace("-t300x300.", "-large.")
                 } else null
 
@@ -144,28 +136,16 @@ class MeloApp : Application(), ImageLoaderFactory {
                     .build()
 
                 var resp: okhttp3.Response? = null
-                try {
-                    resp = chain.proceed(primaryRequest)
-                    com.melo.music.util.FileLog.d("MeloImg", "<-- HTTP ${resp.code} for $primaryUrl")
-                    if (sc && resp.code == 404 && fallbackUrl != null && fallbackUrl != primaryUrl) {
-                        com.melo.music.util.FileLog.w("MeloImg", "404 on high-res -> fallback to: $fallbackUrl")
-                        resp.close()
-                        val fallbackReq = origReq.newBuilder()
-                            .url(fallbackUrl)
-                            .header(
-                                "User-Agent",
-                                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-                            )
-                            .build()
-                        resp = chain.withConnectTimeout(chain.connectTimeoutMillis(), TimeUnit.MILLISECONDS)
-                            .proceed(fallbackReq)
-                        com.melo.music.util.FileLog.d("MeloImg", "<-- HTTP ${resp.code} for fallback $fallbackUrl")
-                    }
-                } catch (e: Exception) {
-                    com.melo.music.util.FileLog.e("MeloImg", "Primary FAIL $primaryUrl: ${e.javaClass.simpleName} ${e.message}")
-                    if (sc && fallbackUrl != null && fallbackUrl != primaryUrl) {
-                        com.melo.music.util.FileLog.w("MeloImg", "Exception on high-res -> trying fallback $fallbackUrl")
-                        resp = runCatching {
+                var attempt = 0
+                val maxAttempts = 3
+                while (attempt < maxAttempts) {
+                    attempt++
+                    try {
+                        resp = chain.proceed(primaryRequest)
+                        com.melo.music.util.FileLog.d("MeloImg", "<-- HTTP ${resp.code} for $primaryUrl (att=$attempt)")
+                        if (sc && resp.code == 404 && fallbackUrl != null && fallbackUrl != primaryUrl) {
+                            com.melo.music.util.FileLog.w("MeloImg", "404 on high-res -> fallback to: $fallbackUrl")
+                            resp.close()
                             val fallbackReq = origReq.newBuilder()
                                 .url(fallbackUrl)
                                 .header(
@@ -173,16 +153,36 @@ class MeloApp : Application(), ImageLoaderFactory {
                                     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
                                 )
                                 .build()
-                            chain.withConnectTimeout(chain.connectTimeoutMillis(), TimeUnit.MILLISECONDS)
+                            resp = chain.withConnectTimeout(chain.connectTimeoutMillis(), TimeUnit.MILLISECONDS)
                                 .proceed(fallbackReq)
-                        }.getOrNull()
-                        if (resp != null) {
                             com.melo.music.util.FileLog.d("MeloImg", "<-- HTTP ${resp.code} for fallback $fallbackUrl")
                         }
+                        break
+                    } catch (e: Exception) {
+                        com.melo.music.util.FileLog.e("MeloImg", "Attempt $attempt FAIL $primaryUrl: ${e.javaClass.simpleName} ${e.message}")
+                        if (attempt >= maxAttempts) {
+                            if (sc && fallbackUrl != null && fallbackUrl != primaryUrl) {
+                                com.melo.music.util.FileLog.w("MeloImg", "Exception on high-res -> trying fallback $fallbackUrl")
+                                resp = runCatching {
+                                    val fallbackReq = origReq.newBuilder()
+                                        .url(fallbackUrl)
+                                        .header(
+                                            "User-Agent",
+                                            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+                                        )
+                                        .build()
+                                    chain.withConnectTimeout(chain.connectTimeoutMillis(), TimeUnit.MILLISECONDS)
+                                        .proceed(fallbackReq)
+                                }.getOrNull()
+                                if (resp != null) {
+                                    com.melo.music.util.FileLog.d("MeloImg", "<-- HTTP ${resp.code} for fallback $fallbackUrl")
+                                }
+                            }
+                            if (resp == null) throw e
+                        }
                     }
-                    if (resp == null) throw e
                 }
-                resp
+                resp ?: throw java.io.IOException("Image load failed after retries")
             }
         val client = clientBuilder.build()
         return ImageLoader.Builder(this)

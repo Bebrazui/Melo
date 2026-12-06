@@ -42,8 +42,16 @@ object SoundCloudResolver {
 
     /**
      * Резолвит track URL в [ResolvedTrack] с прямым HLS плейлистом.
+     *
+     * @param preferProgressive ставит progressive-MP3 первым в списке кандидатов.
+     *        Нужен для офлайн-загрузки: HLS-сегменты SoundCloud — это fMP4-фрагменты
+     *        без init-сегмента, их побайтовая склейка даёт файл, который Media3 не читает.
      */
-    suspend fun resolve(context: Context, url: String): ResolvedTrack = withContext(Dispatchers.IO) {
+    suspend fun resolve(
+        context: Context,
+        url: String,
+        preferProgressive: Boolean = false,
+    ): ResolvedTrack = withContext(Dispatchers.IO) {
         val t0 = System.currentTimeMillis()
         val appContext = context.applicationContext
         FileLog.i(TAG, "== START resolve: $url ==")
@@ -95,7 +103,7 @@ object SoundCloudResolver {
                 }
                 is FetchTrackResult.NetworkError -> {
                     FileLog.w(TAG, "SoundCloud resolve network error (attempt $attempt): ${r.message}")
-                    Thread.sleep(250)
+                    kotlinx.coroutines.delay(250)
                 }
             }
         }
@@ -161,7 +169,12 @@ object SoundCloudResolver {
             }
         }
 
-        val fullStreams = hlsAac + progMp3 + hlsMp3
+        val fullStreams = if (preferProgressive) {
+            // Для офлайна: сначала progressive-MP3 (цельный файл, который можно сохранить).
+            progMp3 + hlsAac + hlsMp3
+        } else {
+            hlsAac + progMp3 + hlsMp3
+        }
         val candidateTranscodings = fullStreams + snippedList
 
         if (candidateTranscodings.isEmpty()) {
@@ -204,24 +217,15 @@ object SoundCloudResolver {
         val rawArtwork = trackJson.optString("artwork_url").takeIf { it.isNotBlank() }
             ?: userObj?.optString("avatar_url")?.takeIf { it.isNotBlank() }
         val artwork = rawArtwork?.let {
-            if (it.contains("/avatars-")) {
-                it.replace(Regex("-(?:large|badge|small|mini)\\.(jpg|jpeg|png)"), "-t300x300.$1")
-            } else {
-                it.replace(Regex("-(?:large|badge|small|mini)\\.(jpg|jpeg|png)"), "-t500x500.$1")
-            }
-        }
-
-        val title = if (artist != null && !rawTitle.contains(artist, ignoreCase = true)) {
-            "$rawTitle — $artist"
-        } else {
-            rawTitle
+            if (it.contains("default_avatar")) it
+            else it.replace(Regex("-(?:large|badge|small|mini)\\.(jpg|jpeg|png)"), "-t500x500.$1")
         }
 
         val elapsed = System.currentTimeMillis() - t0
-        FileLog.i(TAG, "== SUCCESS resolve (${elapsed}ms, snipped=$isFinalSnipped): '$title' -> stream: ${finalAudioStreamUrl.take(70)} ==")
+        FileLog.i(TAG, "== SUCCESS resolve (${elapsed}ms, snipped=$isFinalSnipped): '$rawTitle' -> stream: ${finalAudioStreamUrl.take(70)} ==")
 
         ResolvedTrack(
-            title = title,
+            title = rawTitle,
             audioUrl = finalAudioStreamUrl,
             thumbnailUrl = artwork,
             artist = artist,

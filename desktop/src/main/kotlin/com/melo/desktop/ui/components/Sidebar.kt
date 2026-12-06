@@ -231,88 +231,13 @@ fun Sidebar(
                     color = contentColor,
                     fontSize = 14.sp,
                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                    lineHeight = 14.sp,
                 )
             }
             Spacer(modifier = Modifier.height(4.dp))
         }
 
         Spacer(modifier = Modifier.weight(1f))
-
-        // ── Нижняя карточка играющего трека в сайдбаре ───────────────────────
-        if (currentTrack != null) {
-            val cardInteractionSource = remember { MutableInteractionSource() }
-            val isCardHovered by cardInteractionSource.collectIsHoveredAsState()
-            val cardScale by animateFloatAsState(if (isCardHovered) 1.02f else 1f, label = "cardScale")
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .graphicsLayer {
-                        scaleX = cardScale
-                        scaleY = cardScale
-                    }
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                Color(0xFF223026),
-                                Color(0xFF19241D)
-                            )
-                        )
-                    )
-                    .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
-                    .clickable(
-                        interactionSource = cardInteractionSource,
-                        indication = null,
-                        onClick = { onOpenNowPlaying?.invoke() }
-                    )
-                    .padding(10.dp),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    AsyncCoverImage(
-                        url = currentTrack.thumbnailUrl,
-                        modifier = Modifier.size(42.dp),
-                        shape = RoundedCornerShape(10.dp),
-                    )
-
-                    Spacer(modifier = Modifier.width(10.dp))
-
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = currentTrack.title,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = currentTrack.artist ?: "Исполнитель",
-                            fontSize = 11.sp,
-                            color = Color.White.copy(alpha = 0.65f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-
-                    IconButton(
-                        onClick = { DesktopAudioPlayer.togglePlayPause() },
-                        modifier = Modifier.size(32.dp),
-                    ) {
-                        Icon(
-                            imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                            contentDescription = "Play/Pause",
-                            tint = MeloPrimary,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                }
-            }
-        }
     }
 }
 

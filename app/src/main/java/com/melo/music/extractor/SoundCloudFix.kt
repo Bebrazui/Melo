@@ -34,7 +34,7 @@ object SoundCloudFix {
     private const val KEY_ID = "client_id"
 
     private val FALLBACK_IDS = listOf(
-        "Pb72ranhoyt6gw7hM7TkzUItXlMWSNSo",
+        "39AVoiZVrdvJEMFLH8T0c5WGshQaAPRJ",
         "a370fb6cdb70938d7171d82117bf7887",
         "iZIs9mchVcX5lhVR1EzGCcyUzgTInu96",
         "bJv63JqJ1Y1lV8bF2Z8fX1G4wN5yP7Q2",
@@ -123,9 +123,9 @@ object SoundCloudFix {
         return ensure(context)
     }
 
-    private const val DEFAULT_WORKING_ID = "Pb72ranhoyt6gw7hM7TkzUItXlMWSNSo"
+    private const val DEFAULT_WORKING_ID = "39AVoiZVrdvJEMFLH8T0c5WGshQaAPRJ"
 
-    /** Гарантирует валидный client_id и внедряет его в NewPipe. Мгновенно, без сетевых задержек. */
+    /** Гарантирует валидный client_id и внедряет его в NewPipe. Мгновенно, без задержек. */
     @Synchronized
     fun ensure(context: Context): String? {
         awaitProxy()
@@ -135,20 +135,31 @@ object SoundCloudFix {
 
         val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-        // 2) Если есть сохранённый валидный ключ в SharedPreferences — отдаём его
+        // 2) Если есть сохранённый ключ в SharedPreferences — используем его
         val saved = prefs.getString(KEY_ID, null)
-        if (!saved.isNullOrBlank() && saved == DEFAULT_WORKING_ID) {
+        if (!saved.isNullOrBlank()) {
             cachedId = saved
             inject(saved)
             return saved
         }
 
-        // 3) Иначе берём рабочий production client_id
-        cachedId = DEFAULT_WORKING_ID
-        prefs.edit().putString(KEY_ID, DEFAULT_WORKING_ID).apply()
-        inject(DEFAULT_WORKING_ID)
-        com.melo.music.util.FileLog.i("MeloSC", "ensure: using verified client_id: $DEFAULT_WORKING_ID")
-        return DEFAULT_WORKING_ID
+        // 3) Динамическая автодобыча ключа с сайта
+        val discovered = discover()
+        if (!discovered.isNullOrBlank()) {
+            cachedId = discovered
+            prefs.edit().putString(KEY_ID, discovered).apply()
+            inject(discovered)
+            com.melo.music.util.FileLog.i("MeloSC", "ensure: discovered dynamic client_id: $discovered")
+            return discovered
+        }
+
+        // 4) Если сеть недоступна / первый запуск офлайн — резерв
+        val fallback = FALLBACK_IDS.firstOrNull { isValid(it) } ?: FALLBACK_IDS.firstOrNull() ?: DEFAULT_WORKING_ID
+        cachedId = fallback
+        prefs.edit().putString(KEY_ID, fallback).apply()
+        inject(fallback)
+        com.melo.music.util.FileLog.i("MeloSC", "ensure: fallback client_id: $fallback")
+        return fallback
     }
 
     @Synchronized
@@ -203,35 +214,6 @@ object SoundCloudFix {
             .execute().use { it.code.toString() }
     }.getOrElse { it.javaClass.simpleName }
 
-    /**
-     * ВРЕМЕННО: перебор стратегий ByeDPI против проблемных хостов SoundCloud.
-     * Любой числовой код = хост достижим (DPI пробит). RST/timeout/unreachable = нет.
-     * Логи в теге MeloTune. VPN должен быть ВЫКЛЮЧЕН.
-     */
-    fun tuneHosts() {
-        val hosts = listOf("i1.sndcdn.com", "cf-media.sndcdn.com", "a-v2.sndcdn.com", "api-v2.soundcloud.com")
-        val bases = listOf("-Kt", "-Kt,h", "-Kth")
-        val descs = listOf(
-            "-s1+s", "-d1+s", "-o1+s", "-r1+s",
-            "-s1+h", "-o1+h", "-r1+h",
-            "-s2+s", "-d2+s", "-o2+s", "-r2+s",
-            "-o1+s -r1+s", "-s1+s -d1+s", "-o1+s -d1+s", "-r1+s -o1+s",
-            "-f1+s -t3", "-f1+s -t5 -o1+s", "-f1+s -t2 -r1+s",
-        )
-        val strategies = bases.flatMap { b -> descs.map { d -> "$b $d -An" } }
-        // android.util.Log.e("MeloTune", "=== START host tuning: ${strategies.size} стратегий (VPN OFF!) ===")
-        // android.util.Log.e("MeloTune", "hosts: i1 / cf-media / a-v2 / api-v2  (число=ok, иначе ошибка)")
-        for ((i, args) in strategies.withIndex()) {
-            val ok = runCatching { ByeDpiProxy.restart(args) }.getOrDefault(false)
-            Thread.sleep(500)
-            if (!ok) { /* android.util.Log.e("MeloTune", "[$i] START FAILED: $args") */ continue }
-            val res = hosts.joinToString("  ") { probeCode("https://$it/") }
-            val hit = res.split("  ").take(2).all { it.toIntOrNull() != null } // i1 и cf-media оба числовые
-            // android.util.Log.e("MeloTune", "[$i]${if (hit) " ★" else ""} $args -> $res")
-        }
-        runCatching { ByeDpiProxy.restart(ByeDpiProxy.DEFAULT_CMD) }
-        // android.util.Log.e("MeloTune", "=== DONE (★ = i1 и cf-media пробились) ===")
-    }
 
     fun diagnose() {
         val mode = when {
@@ -480,5 +462,52 @@ object SoundCloudFix {
             field.isAccessible = true
             field.set(null, id)
         }.onFailure { android.util.Log.e("MeloSC", "inject failed: $it") }
+    }
+
+    fun searchUsers(context: Context, query: String, limit: Int = 5): List<TrackItem> {
+        val cid = ensure(context) ?: return emptyList()
+        val encoded = runCatching { java.net.URLEncoder.encode(query, "UTF-8") }.getOrDefault(query)
+        val url = "https://api-v2.soundcloud.com/search/users?q=$encoded&client_id=$cid&limit=$limit"
+        val req = Request.Builder().url(url).header("User-Agent", UA).build()
+        return runCatching {
+            client.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return emptyList()
+                val body = resp.body?.string() ?: return emptyList()
+                val json = org.json.JSONObject(body)
+                val arr = json.optJSONArray("collection") ?: return emptyList()
+                val list = mutableListOf<TrackItem>()
+                for (i in 0 until arr.length()) {
+                    val obj = arr.getJSONObject(i)
+                    val username = obj.optString("username").ifBlank { null } ?: continue
+                    val permalink = obj.optString("permalink_url").ifBlank {
+                        val p = obj.optString("permalink")
+                        if (p.isNotBlank()) "https://soundcloud.com/$p" else ""
+                    }
+                    val rawAvatar = obj.optString("avatar_url").takeIf { it.isNotBlank() }
+                    val avatar = rawAvatar?.let {
+                        if (it.contains("default_avatar")) it
+                        else it.replace(Regex("-(?:large|badge|small|mini)\\.(jpg|jpeg|png)"), "-t500x500.$1")
+                    }
+                    list.add(
+                        TrackItem(
+                            title = cleanArtistName(username) ?: username,
+                            uploader = "Исполнитель",
+                            url = if (permalink.isNotBlank()) permalink else "artist:$username",
+                            durationSeconds = 0,
+                            thumbnailUrl = avatar,
+                            source = Source.SOUNDCLOUD,
+                            kind = ItemKind.ARTIST,
+                        )
+                    )
+                }
+                list
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    fun resolveArtistAvatar(context: Context, artistName: String): String? {
+        val clean = cleanArtistName(artistName) ?: artistName
+        val users = searchUsers(context, clean, limit = 1)
+        return users.firstOrNull()?.thumbnailUrl
     }
 }

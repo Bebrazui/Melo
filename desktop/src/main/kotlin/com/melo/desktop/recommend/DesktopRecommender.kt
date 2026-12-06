@@ -76,6 +76,7 @@ object DesktopRecommender {
             ?: DesktopExtractor.recommendations().firstOrNull()
             ?: return@withContext emptyList()
 
-        DesktopExtractor.relatedTracks(seed).filter { it.kind == ItemKind.TRACK }
+        DesktopExtractor.relatedTracks(seed)
+            .filter { it.kind == ItemKind.TRACK && (it.durationSeconds <= 0L || it.durationSeconds <= 600L) }
     }
 }

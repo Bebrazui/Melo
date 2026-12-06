@@ -186,6 +186,17 @@
     transform: none;
   }
 
+  .btn-disabled,
+  .btn-disabled:hover {
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    background: #f1f3f1;
+    cursor: default;
+    pointer-events: none;
+    box-shadow: none;
+    transform: none;
+  }
+
   .btn-lg {
     padding: 15px 34px;
     font-size: 16px;
@@ -1076,6 +1087,9 @@
         <a class="btn btn-primary btn-lg" href="https://github.com/Bebrazui/Melo-Releases/releases/download/ALPHA/app-release.apk" download>
           <span class="material-symbols-rounded">android</span> Скачать Melo
         </a>
+        <div class="btn btn-disabled btn-lg" aria-disabled="true">
+          <span class="material-symbols-rounded">desktop_windows</span> Скоро на Desktop
+        </div>
       </div>
 
       <div class="hero-meta">

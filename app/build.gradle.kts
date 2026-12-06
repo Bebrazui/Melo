@@ -5,6 +5,8 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.ksp)
+    id("app.cash.paparazzi")
 }
 
 // Данные подписи релиза держим вне репозитория (keystore.properties в .gitignore).
@@ -21,18 +23,16 @@ android {
         applicationId = "com.melo.music"
         minSdk = 26
         targetSdk = 34
-        versionCode = 6
-        versionName = "0.5-beta"
+        versionCode = 16
+        versionName = "0.5.8-beta"
 
         vectorDrawables {
             useSupportLibrary = true
         }
 
-        // youtubedl-android поставляет нативный Python/yt-dlp по ABI.
-        // Для тестового билда ограничиваемся arm64-v8a (телефон V2405A).
-        // Для релиза — ABI splits со всеми архитектурами.
+        // NDK ABI фильтр: нативный ByeDPI daemon
         ndk {
-            abiFilters += listOf("arm64-v8a")
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
         }
     }
 
@@ -92,10 +92,6 @@ android {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
-        // youtubedl-android требует распаковки нативных библиотек.
-        jniLibs {
-            useLegacyPackaging = true
-        }
     }
 
     externalNativeBuild {
@@ -111,13 +107,14 @@ android {
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.activity.compose)
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.ui)
     implementation(libs.androidx.ui.graphics)
     implementation(libs.androidx.ui.tooling.preview)
-    implementation("androidx.compose.material3:material3:1.5.0-alpha10")
+    implementation(libs.androidx.material3)
     implementation(libs.androidx.material.icons.extended)
     debugImplementation(libs.androidx.ui.tooling)
 
@@ -130,14 +127,15 @@ dependencies {
 
     implementation(libs.kotlinx.coroutines.android)
 
-    // yt-dlp на устройстве (SoundCloud, Яндекс и прочее)
-    implementation(libs.youtubedl.library)
-    implementation(libs.youtubedl.ffmpeg)
-
     // NewPipe Extractor — YouTube
     implementation(libs.newpipe.extractor)
     implementation(libs.okhttp)
     implementation(libs.okhttp.dnsoverhttps)
+
+    // Room Database
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.room.ktx)
+    ksp(libs.androidx.room.compiler)
 
     // Обложки треков
     implementation(libs.coil.compose)
@@ -162,4 +160,7 @@ dependencies {
     implementation(libs.androidx.webkit)
 
     coreLibraryDesugaring(libs.desugar.jdk.libs)
+
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20231013")
 }
