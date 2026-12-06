@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/media/icon.png" alt="Melo" width="112" height="112" />
+<img src="docs/media/icon.png" alt="Melo" width="280" />
 
 # Melo
 
