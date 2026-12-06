@@ -914,23 +914,21 @@ internal fun AccountTab(
         Spacer(Modifier.height(24.dp))
     }
 
-    androidx.compose.animation.AnimatedVisibility(
-        visible = showYearReview,
-        enter = androidx.compose.animation.slideInHorizontally(
-            animationSpec = androidx.compose.animation.core.tween(com.melo.music.ui.theme.Motion.TRANSITION_MS),
-            initialOffsetX = { it },
-        ) + androidx.compose.animation.fadeIn(),
-        exit = androidx.compose.animation.slideOutHorizontally(
-            animationSpec = androidx.compose.animation.core.tween(260),
-            targetOffsetX = { it },
-        ) + androidx.compose.animation.fadeOut(),
-    ) {
-        YearReviewScreen(
-            onPlay = onPlay,
-            onOpenArtist = onOpenArtist,
-            onClose = { showYearReview = false },
-            bottomInset = bottomInset,
-        )
+    if (showYearReview) {
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { showYearReview = false },
+            properties = androidx.compose.ui.window.DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false,
+            ),
+        ) {
+            YearReviewScreen(
+                onPlay = onPlay,
+                onOpenArtist = onOpenArtist,
+                onClose = { showYearReview = false },
+                bottomInset = 0.dp,
+            )
+        }
     }
     }
 

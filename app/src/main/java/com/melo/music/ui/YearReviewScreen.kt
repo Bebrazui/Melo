@@ -163,6 +163,7 @@ private fun YearReviewEmptyState(year: Int, onClose: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun YearReviewStories(
     summary: YearReviewSummary,
@@ -175,42 +176,36 @@ internal fun YearReviewStories(
 ) {
     val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { STORY_SLIDE_COUNT })
     val scope = rememberCoroutineScope()
-    var isPaused by remember { mutableStateOf(false) }
-    val progress = remember { Animatable(0f) }
 
-    LaunchedEffect(pagerState.currentPage, isPaused, revealImmediate) {
-        if (revealImmediate) {
-            progress.snapTo(1f)
-            return@LaunchedEffect
-        }
-        if (isPaused) return@LaunchedEffect
-        progress.snapTo(0f)
-        progress.animateTo(
-            targetValue = 1f,
-            animationSpec = tween(durationMillis = STORY_DURATION_MS.toInt(), easing = LinearEasing),
-        )
-        if (pagerState.currentPage < STORY_SLIDE_COUNT - 1) {
-            pagerState.animateScrollToPage(pagerState.currentPage + 1)
-        }
-    }
+    val pageFloat = (pagerState.currentPage + pagerState.currentPageOffsetFraction)
+        .coerceIn(0f, (STORY_SLIDE_COUNT - 1).toFloat())
+    val basePage = pageFloat.toInt().coerceIn(0, STORY_SLIDE_COUNT - 1)
+    val nextPage = (basePage + 1).coerceIn(0, STORY_SLIDE_COUNT - 1)
+    val frac = (pageFloat - basePage).coerceIn(0f, 1f)
+    val livePalette = lerpPalette(slideColors(basePage), slideColors(nextPage), frac)
+
+    val inf = rememberInfiniteTransition(label = "m3eSceneRot")
+    val bgAngle by inf.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(28000, easing = LinearEasing), RepeatMode.Restart),
+        label = "bgAngle",
+    )
+    val rot = if (revealImmediate) 0f else bgAngle
 
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .background(livePalette.bg)
             .pointerInput(pagerState.currentPage) {
                 detectTapGestures(
-                    onPress = {
-                        isPaused = true
-                        tryAwaitRelease()
-                        isPaused = false
-                    },
                     onTap = { offset ->
                         val width = size.width
-                        if (offset.x < width * 0.28f) {
+                        if (offset.x < width * 0.25f) {
                             if (pagerState.currentPage > 0) {
                                 scope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) }
                             }
-                        } else if (offset.x > width * 0.65f) {
+                        } else if (offset.x > width * 0.75f) {
                             if (pagerState.currentPage < STORY_SLIDE_COUNT - 1) {
                                 scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
                             } else {
@@ -221,28 +216,86 @@ internal fun YearReviewStories(
                 )
             },
     ) {
+        // Единые фоновые фигуры, которые плавно трансформируются при свайпе
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .size(340.dp)
+                .graphicsLayer {
+                    val wave = kotlin.math.sin(pageFloat * 1.15f)
+                    translationX = 90.dp.toPx() - wave * 52.dp.toPx()
+                    translationY = (-40).dp.toPx() + pageFloat * 24.dp.toPx()
+                    val s = 1f + kotlin.math.cos(pageFloat * 1.4f) * 0.14f
+                    scaleX = s
+                    scaleY = s
+                    rotationZ = rot + pageFloat * 48f
+                }
+                .clip(
+                    when (pagerState.currentPage) {
+                        0 -> MaterialShapes.SoftBurst.toShape()
+                        1 -> MaterialShapes.Cookie9Sided.toShape()
+                        2 -> MaterialShapes.Clover4Leaf.toShape()
+                        3 -> MaterialShapes.Sunny.toShape()
+                        else -> MaterialShapes.Flower.toShape()
+                    },
+                )
+                .background(livePalette.shapeTone),
+        )
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .size(280.dp)
+                .graphicsLayer {
+                    val wave = kotlin.math.cos(pageFloat * 1.2f)
+                    translationX = (-90).dp.toPx() + pageFloat * 28.dp.toPx()
+                    translationY = 80.dp.toPx() - wave * 34.dp.toPx()
+                    val s = 1f + kotlin.math.sin(pageFloat * 1.3f) * 0.12f
+                    scaleX = s
+                    scaleY = s
+                    rotationZ = -rot * 0.7f - pageFloat * 40f
+                }
+                .clip(MaterialShapes.Cookie12Sided.toShape())
+                .background(livePalette.shapeTone),
+        )
+
         HorizontalPager(
             state = pagerState,
             modifier = Modifier.fillMaxSize(),
+            beyondViewportPageCount = 1,
         ) { page ->
             val isActive = pagerState.currentPage == page
-            YearReviewSlideHost(
-                page = page,
-                summary = summary,
-                isActive = isActive || revealImmediate,
-                revealImmediate = revealImmediate,
-                bottomInset = bottomInset,
-                onNext = {
-                    if (pagerState.currentPage < STORY_SLIDE_COUNT - 1) {
-                        scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
-                    }
-                },
-                onPlay = onPlay,
-                onOpenArtist = onOpenArtist,
-            )
+            val dist = kotlin.math.abs(page - pageFloat)
+            val pageAlpha = if (revealImmediate) 1f else (1f - dist * 1.55f).coerceIn(0f, 1f)
+            val pageScale = if (revealImmediate) 1f else (1f - dist * 0.08f).coerceIn(0.9f, 1f)
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        alpha = pageAlpha
+                        scaleX = pageScale
+                        scaleY = pageScale
+                    },
+            ) {
+                YearReviewSlideHost(
+                    page = page,
+                    summary = summary,
+                    palette = livePalette,
+                    rot = rot,
+                    isActive = isActive || revealImmediate,
+                    revealImmediate = revealImmediate,
+                    bottomInset = bottomInset,
+                    onNext = {
+                        if (pagerState.currentPage < STORY_SLIDE_COUNT - 1) {
+                            scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
+                        }
+                    },
+                    onPlay = onPlay,
+                    onOpenArtist = onOpenArtist,
+                )
+            }
         }
 
-        // Верхняя панель сторис
+        // Верхняя панель шагов (без автопрокрутки)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -254,25 +307,24 @@ internal fun YearReviewStories(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 for (i in 0 until STORY_SLIDE_COUNT) {
-                    val segProgress = when {
-                        i < pagerState.currentPage -> 1f
-                        i == pagerState.currentPage -> progress.value
-                        else -> 0f
-                    }
-                    val activeColors = slideColors(pagerState.currentPage)
+                    val segFill by animateFloatAsState(
+                        targetValue = if (i <= pagerState.currentPage) 1f else 0f,
+                        animationSpec = tween(260),
+                        label = "seg_$i",
+                    )
                     Box(
                         modifier = Modifier
                             .weight(1f)
                             .height(4.dp)
                             .clip(CircleShape)
-                            .background(activeColors.content.copy(alpha = 0.22f)),
+                            .background(livePalette.content.copy(alpha = 0.22f)),
                     ) {
                         Box(
                             modifier = Modifier
                                 .fillMaxHeight()
-                                .fillMaxWidth(segProgress)
+                                .fillMaxWidth(segFill)
                                 .clip(CircleShape)
-                                .background(activeColors.content),
+                                .background(livePalette.content),
                         )
                     }
                 }
@@ -283,20 +335,28 @@ internal fun YearReviewStories(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                val activeColors = slideColors(pagerState.currentPage)
                 Text(
                     text = "Melo · ${summary.year}",
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
-                    color = activeColors.content.copy(alpha = 0.85f),
+                    color = livePalette.content.copy(alpha = 0.85f),
                 )
                 IconButton(onClick = onClose, modifier = Modifier.size(36.dp)) {
-                    Icon(Icons.Rounded.Close, contentDescription = androidx.compose.ui.res.stringResource(com.melo.music.R.string.action_close), tint = activeColors.content)
+                    Icon(Icons.Rounded.Close, contentDescription = androidx.compose.ui.res.stringResource(com.melo.music.R.string.action_close), tint = livePalette.content)
                 }
             }
         }
     }
 }
+
+private fun lerpPalette(a: SlidePalette, b: SlidePalette, t: Float): SlidePalette = SlidePalette(
+    bg = androidx.compose.ui.graphics.lerp(a.bg, b.bg, t),
+    content = androidx.compose.ui.graphics.lerp(a.content, b.content, t),
+    accent = androidx.compose.ui.graphics.lerp(a.accent, b.accent, t),
+    onAccent = androidx.compose.ui.graphics.lerp(a.onAccent, b.onAccent, t),
+    surfaceTile = androidx.compose.ui.graphics.lerp(a.surfaceTile, b.surfaceTile, t),
+    shapeTone = androidx.compose.ui.graphics.lerp(a.shapeTone, b.shapeTone, t),
+)
 
 private data class SlidePalette(
     val bg: Color,
@@ -319,11 +379,12 @@ private fun slideColors(page: Int): SlidePalette {
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun YearReviewSlideHost(
     page: Int,
     summary: YearReviewSummary,
+    palette: SlidePalette,
+    rot: Float,
     isActive: Boolean,
     revealImmediate: Boolean,
     bottomInset: androidx.compose.ui.unit.Dp,
@@ -331,7 +392,6 @@ private fun YearReviewSlideHost(
     onPlay: (List<TrackItem>, Int) -> Unit,
     onOpenArtist: (TrackItem) -> Unit,
 ) {
-    val palette = slideColors(page)
     var step1 by remember(page, revealImmediate) { mutableStateOf(revealImmediate) }
     var step2 by remember(page, revealImmediate) { mutableStateOf(revealImmediate) }
     var step3 by remember(page, revealImmediate) { mutableStateOf(revealImmediate) }
@@ -345,70 +405,27 @@ private fun YearReviewSlideHost(
             step1 = false; step2 = false; step3 = false
             return@LaunchedEffect
         }
-        delay(80)
+        delay(60)
         step1 = true
-        delay(320)
+        delay(180)
         step2 = true
-        delay(360)
+        delay(220)
         step3 = true
     }
-
-    val inf = rememberInfiniteTransition(label = "m3eRot_$page")
-    val bgAngle by inf.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(tween(28000, easing = LinearEasing), RepeatMode.Restart),
-        label = "bgAngle",
-    )
-    val rot = if (revealImmediate) 0f else bgAngle
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(palette.bg),
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(start = 20.dp, end = 20.dp, top = 72.dp, bottom = 20.dp + bottomInset),
     ) {
-        // Крупные фоновые формы без пустот
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .offset(x = 90.dp, y = (-40).dp)
-                .size(340.dp)
-                .graphicsLayer { rotationZ = rot }
-                .clip(
-                    when (page) {
-                        0 -> MaterialShapes.SoftBurst.toShape()
-                        1 -> MaterialShapes.Cookie9Sided.toShape()
-                        2 -> MaterialShapes.Clover4Leaf.toShape()
-                        3 -> MaterialShapes.Sunny.toShape()
-                        else -> MaterialShapes.Flower.toShape()
-                    },
-                )
-                .background(palette.shapeTone),
-        )
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .offset(x = (-90).dp, y = 80.dp)
-                .size(280.dp)
-                .graphicsLayer { rotationZ = -rot * 0.7f }
-                .clip(MaterialShapes.Cookie12Sided.toShape())
-                .background(palette.shapeTone),
-        )
-
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .padding(start = 20.dp, end = 20.dp, top = 72.dp, bottom = 20.dp + bottomInset),
-        ) {
-            when (page) {
-                0 -> SlideIntro(summary, palette, step1, step2, step3, rot, onNext)
-                1 -> SlideMinutes(summary, palette, step1, step2, step3, revealImmediate, rot)
-                2 -> SlideArtists(summary, palette, step1, step2, step3, revealImmediate, onOpenArtist)
-                3 -> SlideTracks(summary, palette, step1, step2, step3, onPlay)
-                else -> SlideTaste(summary, palette, step1, step2, step3, revealImmediate)
-            }
+        when (page) {
+            0 -> SlideIntro(summary, palette, step1, step2, step3, rot, onNext)
+            1 -> SlideMinutes(summary, palette, step1, step2, step3, revealImmediate, rot)
+            2 -> SlideArtists(summary, palette, step1, step2, step3, revealImmediate, onOpenArtist)
+            3 -> SlideTracks(summary, palette, step1, step2, step3, onPlay)
+            else -> SlideTaste(summary, palette, step1, step2, step3, revealImmediate)
         }
     }
 }
@@ -1125,14 +1142,30 @@ private fun RevealBlock(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    Box(modifier = modifier) {
-        AnimatedVisibility(
-            visible = visible,
-            enter = fadeIn(tween(300)) + slideInVertically(
-                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
-            ) { it / 3 },
-        ) {
-            content()
-        }
+    // Элемент всегда занимает своё место в разметке, чтобы при появлении не подбрасывать соседей.
+    val alpha by animateFloatAsState(
+        targetValue = if (visible) 1f else 0f,
+        animationSpec = tween(260),
+        label = "revealAlpha",
+    )
+    val shiftY by animateFloatAsState(
+        targetValue = if (visible) 0f else 22f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
+        label = "revealShift",
+    )
+    val scale by animateFloatAsState(
+        targetValue = if (visible) 1f else 0.96f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
+        label = "revealScale",
+    )
+    Box(
+        modifier = modifier.graphicsLayer {
+            this.alpha = alpha
+            this.translationY = shiftY.dp.toPx()
+            this.scaleX = scale
+            this.scaleY = scale
+        },
+    ) {
+        content()
     }
 }
