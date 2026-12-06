@@ -473,7 +473,7 @@ object NewPipeResolver {
             }
         }
         otherStreamUrls.forEach { if (it != primaryUrl && it.isNotBlank()) out.add(it) }
-        return out.take(6)
+        return out.take(3)
     }
 
     private fun extractVideoId(url: String): String? {

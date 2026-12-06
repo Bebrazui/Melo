@@ -220,7 +220,7 @@ class PlaybackService : MediaSessionService() {
             .protocols(listOf(okhttp3.Protocol.HTTP_1_1))
             .connectTimeout(4, java.util.concurrent.TimeUnit.SECONDS)
             .readTimeout(6, java.util.concurrent.TimeUnit.SECONDS)
-            .retryOnConnectionFailure(true)
+            .retryOnConnectionFailure(false)
             .connectionPool(okhttp3.ConnectionPool(4, 5, java.util.concurrent.TimeUnit.SECONDS))
             .addInterceptor { chain ->
                 var req = chain.request().newBuilder()
@@ -234,6 +234,8 @@ class PlaybackService : MediaSessionService() {
                             "com.google.android.youtube/19.29.37 (Linux; U; Android 14) gzip"
                         "IOS", "IOS_MUSIC" ->
                             "com.google.ios.youtube/19.29.1 (iPhone16,2; U; CPU iOS 17_5_1 like Mac OS X)"
+                        "VISIONOS" ->
+                            "com.google.ios.youtube/19.29.1 (AppleRealityDevice14,1; U; CPU OS 1_2 like Mac OS X)"
                         else -> null
                     }
                     if (matchedUa != null) {
@@ -291,17 +293,22 @@ class PlaybackService : MediaSessionService() {
                 info: androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy.LoadErrorInfo,
             ): Long {
                 val ex = info.exception
+                val rootCause: Throwable? = generateSequence<Throwable>(ex) { it.cause }.lastOrNull()
                 if (ex is androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException) {
                     if (ex.responseCode in 400..499 || ex.responseCode >= 500) {
                         return androidx.media3.common.C.TIME_UNSET // сразу переключаемся на резервный CDN/itag или пере-резолвим
                     }
                 }
-                val msg = ex.message.orEmpty()
-                if (ex is java.net.SocketException && msg.contains("SOCKS", ignoreCase = true)) {
+                val msg = (ex.message.orEmpty() + " " + rootCause?.message.orEmpty())
+                if ((ex is java.net.SocketException || rootCause is java.net.SocketException) &&
+                    msg.contains("SOCKS", ignoreCase = true)
+                ) {
                     ByeDpiProxy.ensureRunning()
                 }
                 val isDeadConnect = ex is java.net.SocketTimeoutException ||
-                    (ex is java.net.SocketException && msg.contains("SOCKS", ignoreCase = true))
+                    rootCause is java.net.SocketTimeoutException ||
+                    ((ex is java.net.SocketException || rootCause is java.net.SocketException) &&
+                        msg.contains("SOCKS", ignoreCase = true))
                 if (isDeadConnect && info.errorCount >= 1) {
                     return androidx.media3.common.C.TIME_UNSET // не висим на мёртвом CDN
                 }
