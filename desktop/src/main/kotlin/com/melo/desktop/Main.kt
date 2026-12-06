@@ -73,8 +73,10 @@ fun main() {
             withContext(Dispatchers.IO) {
                 LocalStreamServer.start()
                 
-                // Автоматический DPI обход: запуск Zapret или встроенного ByeDPI
-                if (!ZapretManager.isRunning() && DesktopStorage.byedpiEnabled.value) {
+                // Запуск встроенного ByeDPI, если выбран режим BYEDPI или (AUTO и Zapret не запущен)
+                val engine = DesktopStorage.dpiEngine.value
+                val shouldStartByeDpi = engine == DpiEngine.BYEDPI || (engine == DpiEngine.AUTO && !ZapretManager.isRunning())
+                if (shouldStartByeDpi || DesktopStorage.byedpiEnabled.value) {
                     ByeDpiManager.start(DesktopStorage.byedpiCmd.value)
                 }
                 
@@ -154,17 +156,17 @@ object MeloAppController {
     suspend fun buildSeaBatch(seed: TrackItem, exclude: Set<String>): List<TrackItem> {
         val raw = runCatching { DesktopExtractor.relatedTracks(seed) }.getOrDefault(emptyList())
         val filtered = raw
-            .filter { it.kind == com.melo.desktop.extractor.ItemKind.TRACK && it.url !in exclude }
+            .filter { it.kind == com.melo.desktop.extractor.ItemKind.TRACK && it.url !in exclude && (it.durationSeconds <= 0L || it.durationSeconds <= 600L) }
             .distinctBy { it.url }
         if (filtered.isNotEmpty()) {
             return filtered.take(20)
         }
-        val fallback = raw.filter { it.kind == com.melo.desktop.extractor.ItemKind.TRACK }.distinctBy { it.url }
+        val fallback = raw.filter { it.kind == com.melo.desktop.extractor.ItemKind.TRACK && (it.durationSeconds <= 0L || it.durationSeconds <= 600L) }.distinctBy { it.url }
         if (fallback.isNotEmpty()) {
             return fallback.take(20)
         }
         return DesktopExtractor.recommendations()
-            .filter { it.kind == com.melo.desktop.extractor.ItemKind.TRACK && it.url !in exclude }
+            .filter { it.kind == com.melo.desktop.extractor.ItemKind.TRACK && it.url !in exclude && (it.durationSeconds <= 0L || it.durationSeconds <= 600L) }
             .take(15)
     }
 
@@ -259,6 +261,7 @@ object MeloAppController {
     }
 
     fun playTrack(track: TrackItem, newQueue: List<TrackItem>? = null, keepSea: Boolean = false) {
+        AudioPreloader.cancel()
         if (!keepSea) {
             isSeaActive = false
         }
@@ -298,7 +301,10 @@ object MeloAppController {
             com.melo.desktop.discord.DiscordRpcClient.updateNow()
 
             runCatching {
+                val t0 = System.currentTimeMillis()
                 var resolved = DesktopExtractor.resolveAudioUrl(track.url)
+                val tResolve = System.currentTimeMillis() - t0
+                println("[MeloAppController] Resolved track in ${tResolve}ms: ${resolved.title}")
                 if (resolved.durationSeconds <= 0 && track.durationSeconds > 0) {
                     resolved = resolved.copy(durationSeconds = track.durationSeconds)
                 }
@@ -309,10 +315,6 @@ object MeloAppController {
                     DesktopAudioPlayer.play(resolved)
                 }
                 com.melo.desktop.discord.DiscordRpcClient.updateNow()
-
-                // Фоновая предзагрузка следующего трека в очереди или из волны
-                val nextInQueue = queue.getOrNull(currentIndex + 1)
-                AudioPreloader.preloadNext(currentTrack = track, nextTrack = nextInQueue)
             }.onFailure { err ->
                 System.err.println("[MeloAppController] Resolve failed: ${err.message}")
             }

@@ -2,13 +2,13 @@ package com.melo.music.artists
 
 import android.content.Context
 import android.content.SharedPreferences
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.setValue
 import com.melo.music.extractor.ItemKind
 import com.melo.music.extractor.Source
 import com.melo.music.extractor.TrackItem
 import com.melo.music.extractor.cleanArtistName
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -25,13 +25,14 @@ object ArtistSubscriptionManager {
     private var appContext: Context? = null
     private var inMemoryCache: MutableList<TrackItem>? = null
 
-    var version by mutableIntStateOf(0)
-        private set
+    private val _subscriptionsFlow = MutableStateFlow<List<TrackItem>>(emptyList())
+    val subscriptionsFlow: StateFlow<List<TrackItem>> = _subscriptionsFlow.asStateFlow()
 
     fun init(context: Context) {
         appContext = context.applicationContext
         prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        loadFromPrefs()
+        val loaded = loadFromPrefs()
+        _subscriptionsFlow.value = loaded.toList()
     }
 
     @Synchronized
@@ -90,7 +91,6 @@ object ArtistSubscriptionManager {
         return if (idx >= 0) {
             list.removeAt(idx)
             save(list)
-            version++
             false
         } else {
             val cleanTitle = cleanArtistName(artist.title) ?: artist.title
@@ -101,7 +101,6 @@ object ArtistSubscriptionManager {
             )
             list.add(0, itemToAdd)
             save(list)
-            version++
             true
         }
     }
@@ -109,6 +108,7 @@ object ArtistSubscriptionManager {
     @Synchronized
     private fun save(list: List<TrackItem>) {
         inMemoryCache = list.toMutableList()
+        _subscriptionsFlow.value = list.toList()
         val arr = JSONArray()
         for (a in list) {
             arr.put(

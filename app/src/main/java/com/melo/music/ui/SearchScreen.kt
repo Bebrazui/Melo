@@ -247,6 +247,7 @@ import com.melo.music.playlists.PlaylistManager
 import com.melo.music.ui.theme.Motion
 import com.melo.music.ui.theme.ShapeCache
 import com.melo.music.ui.theme.pressScale
+import com.melo.music.ui.theme.m3ePress
 import com.melo.music.ui.theme.carouselCenterItemEffect
 import com.melo.music.ui.theme.carouselCenterGridItemEffect
 import com.melo.music.ui.theme.verticalScrollEdgeItemEffect
@@ -421,6 +422,96 @@ internal class CookieShape(
     }
 }
 
+/**
+ * Непрерывно трансформирующаяся форма «лепесток -> скругленный квадрат»:
+ * На каждый кадр анимации плавно интерполирует радиус от цветка к скругленному прямоугольнику
+ * без резких скачков и артефактов.
+ *
+ * @param petals количество лепестков цветка (по умолчанию 8)
+ * @param amp амплитуда волны лепестков при progress = 0f
+ * @param cornerRadius скругление углов квадрата при progress = 1f в пикселях
+ * @param progress 0f — цветок, 1f — скругленный квадрат (анимируется пружиной)
+ */
+internal class MorphingCookieShape(
+    private val petals: Int = 8,
+    private val amp: Float = 0.16f,
+    private val cornerRadiusDp: androidx.compose.ui.unit.Dp = 13.dp,
+    private val progress: Float = 0f,
+) : androidx.compose.ui.graphics.Shape {
+    override fun createOutline(
+        size: androidx.compose.ui.geometry.Size,
+        layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+        density: androidx.compose.ui.unit.Density,
+    ): androidx.compose.ui.graphics.Outline {
+        val p = progress.coerceIn(0f, 1f)
+        val cx = size.width / 2f
+        val cy = size.height / 2f
+        val rMax = minOf(cx, cy)
+        val cornerRadiusPx = with(density) { cornerRadiusDp.toPx() }.coerceAtMost(rMax)
+
+        // При p = 0f чистый цветок
+        val base = rMax / (1f + amp)
+        val steps = petals * 24
+        val twoPi = (2.0 * Math.PI).toFloat()
+        val path = androidx.compose.ui.graphics.Path()
+
+        val halfW = size.width / 2f
+        val halfH = size.height / 2f
+        val straightW = halfW - cornerRadiusPx
+        val straightH = halfH - cornerRadiusPx
+
+        for (i in 0..steps) {
+            val a = i.toFloat() / steps * twoPi
+            val cosA = kotlin.math.cos(a)
+            val sinA = kotlin.math.sin(a)
+
+            // Радиус цветка
+            val rCookie = base * (1f + amp * kotlin.math.cos(petals * a))
+
+            // Радиус скругленного прямоугольника вдоль угла a
+            val absCos = kotlin.math.abs(cosA)
+            val absSin = kotlin.math.abs(sinA)
+            val rSquircle = if (absCos < 1e-6f) {
+                halfH
+            } else if (absSin < 1e-6f) {
+                halfW
+            } else {
+                val tanA = kotlin.math.abs(sinA / cosA)
+                val cornerTan = if (straightW > 0f) straightH / straightW else 1f
+                if (tanA <= cornerTan) {
+                    val x = halfW
+                    val y = x * tanA
+                    if (y <= straightH) {
+                        kotlin.math.sqrt(x * x + y * y)
+                    } else {
+                        val dy = y - straightH
+                        val dx = halfW - cornerRadiusPx
+                        kotlin.math.sqrt(dx * dx + straightH * straightH) + cornerRadiusPx
+                    }
+                } else {
+                    val y = halfH
+                    val x = y / tanA
+                    if (x <= straightW) {
+                        kotlin.math.sqrt(x * x + y * y)
+                    } else {
+                        val dx = x - straightW
+                        val dy = halfH - cornerRadiusPx
+                        kotlin.math.sqrt(straightW * straightW + dy * dy) + cornerRadiusPx
+                    }
+                }
+            }.coerceAtMost(rMax)
+
+            // Плавная интерполяция радиуса
+            val r = rCookie * (1f - p) + rSquircle * p
+            val x = cx + r * cosA
+            val y = cy + r * sinA
+            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        path.close()
+        return androidx.compose.ui.graphics.Outline.Generic(path)
+    }
+}
+
 /** Карта «Sea» в виде цветка (системные цвета): запуск/управление бесконечной волной. */
 /** Разнообразный экран результатов поиска: hero-трек, исполнители, альбомы, сетка и список. */
 @Composable
@@ -480,12 +571,19 @@ internal fun SearchResultsScreen(
                         modifier = Modifier.padding(horizontal = 20.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        FilledTonalButton(onClick = { onPlayFrom(tracks, 0) }) {
+                        FilledTonalButton(
+                            onClick = { onPlayFrom(tracks, 0) },
+                            modifier = Modifier.m3ePress(pressedScale = 0.92f, defaultRadius = 24.dp, pressedRadius = 12.dp),
+                        ) {
                             Icon(Icons.Rounded.PlayArrow, contentDescription = null)
                             Spacer(Modifier.width(6.dp))
                             Text("Слушать")
                         }
-                        OutlinedButton(onClick = onShuffleAll, enabled = tracks.size > 1) {
+                        OutlinedButton(
+                            onClick = onShuffleAll,
+                            enabled = tracks.size > 1,
+                            modifier = Modifier.m3ePress(pressedScale = 0.92f, defaultRadius = 24.dp, pressedRadius = 12.dp),
+                        ) {
                             Icon(Icons.Rounded.Shuffle, contentDescription = null)
                             Spacer(Modifier.width(6.dp))
                             Text("Перемешать")
@@ -589,7 +687,7 @@ internal fun TopResultCard(
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
             .verticalScrollEdgeItemEffect()
-            .pressScale(pressedScale = 0.97f, interactionSource = pressSource)
+            .pressScale(pressedScale = 0.93f, interactionSource = pressSource)
             .combinedClickable(
                 interactionSource = pressSource,
                 indication = ripple(),
@@ -650,7 +748,8 @@ internal fun TopResultCard(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(10.dp)
-                    .size(46.dp),
+                    .size(46.dp)
+                    .m3ePress(pressedScale = 0.88f, defaultRadius = 23.dp, pressedRadius = 12.dp),
             ) {
                 when {
                     resolving -> LoadingIndicator(
@@ -739,8 +838,12 @@ internal fun SearchAlbumCard(
                         containerColor = accent,
                         contentColor = onAccent,
                     ),
+                    modifier = Modifier.m3ePress(pressedScale = 0.88f, defaultRadius = 24.dp, pressedRadius = 12.dp),
                 ) { Icon(Icons.Rounded.PlayArrow, contentDescription = "Играть альбом") }
-                IconButton(onClick = { expanded = !expanded; if (expanded) load() }) {
+                IconButton(
+                    onClick = { expanded = !expanded; if (expanded) load() },
+                    modifier = Modifier.m3ePress(pressedScale = 0.88f, defaultRadius = 24.dp, pressedRadius = 12.dp),
+                ) {
                     Icon(
                         Icons.Rounded.KeyboardArrowDown,
                         contentDescription = null,

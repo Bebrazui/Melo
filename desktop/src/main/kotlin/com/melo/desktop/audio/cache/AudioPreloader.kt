@@ -25,12 +25,8 @@ object AudioPreloader {
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private var preloadJob: Job? = null
 
-    /**
-     * Запуск предзагрузки для следующего трека.
-     * Если [nextTrack] не передан (очередь закончилась), запрашивает трек из бесконечной волны.
-     */
     fun preloadNext(currentTrack: TrackItem?, nextTrack: TrackItem?) {
-        preloadJob?.cancel()
+        cancel()
 
         preloadJob = scope.launch {
             // Даем текущему треку 10 секунд на то, чтобы спокойно начать воспроизведение и забить первичный буфер

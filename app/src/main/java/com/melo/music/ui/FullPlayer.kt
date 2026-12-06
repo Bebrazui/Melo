@@ -254,6 +254,7 @@ import com.melo.music.playlists.PlaylistManager
 import com.melo.music.ui.theme.Motion
 import com.melo.music.ui.theme.ShapeCache
 import com.melo.music.ui.theme.pressScale
+import com.melo.music.ui.theme.m3ePress
 import com.melo.music.ui.theme.carouselCenterItemEffect
 import com.melo.music.ui.theme.carouselCenterGridItemEffect
 import com.melo.music.ui.theme.verticalScrollEdgeItemEffect
@@ -499,10 +500,7 @@ internal fun FullPlayer(
     }
     val prevScaleX by animateFloatAsState(
         targetValue = prevTargetScale,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMediumLow,
-        ),
+        animationSpec = Motion.pressSpring(),
         label = "prevScaleX",
     )
 
@@ -514,10 +512,7 @@ internal fun FullPlayer(
     }
     val playScaleX by animateFloatAsState(
         targetValue = playTargetScale,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMediumLow,
-        ),
+        animationSpec = Motion.pressSpring(),
         label = "playScaleX",
     )
 
@@ -529,36 +524,24 @@ internal fun FullPlayer(
     }
     val nextScaleX by animateFloatAsState(
         targetValue = nextTargetScale,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMediumLow,
-        ),
+        animationSpec = Motion.pressSpring(),
         label = "nextScaleX",
     )
 
-    // Динамическое скругление: пока кнопка зажата — скругление слегка уменьшается
+    // Динамическое скругление по M3 Expressive: при нажатии круг/капсула переходит в скруглённый квадрат
     val prevCornerRadius by animateDpAsState(
-        targetValue = if (isPrevPressed) 18.dp else 32.dp,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMediumLow,
-        ),
+        targetValue = if (isPrevPressed) 14.dp else 32.dp,
+        animationSpec = Motion.pressSpring(),
         label = "prevCornerRadius",
     )
     val playCornerRadius by animateDpAsState(
-        targetValue = if (isPlayPressed) 16.dp else 26.dp,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMediumLow,
-        ),
+        targetValue = if (isPlayPressed) 12.dp else 26.dp,
+        animationSpec = Motion.pressSpring(),
         label = "playCornerRadius",
     )
     val nextCornerRadius by animateDpAsState(
-        targetValue = if (isNextPressed) 18.dp else 32.dp,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMediumLow,
-        ),
+        targetValue = if (isNextPressed) 14.dp else 32.dp,
+        animationSpec = Motion.pressSpring(),
         label = "nextCornerRadius",
     )
 
@@ -1234,16 +1217,6 @@ internal fun FullPlayer(
                         modifier = Modifier.fillMaxWidth(),
                     )
 
-                    val qualityLabel = remember(item.source, item.url) {
-                        when (item.source) {
-                            Source.YOUTUBE_MUSIC -> "44.1 kHz • 256 kbps • Opus"
-                            Source.SOUNDCLOUD -> "44.1 kHz • 160 kbps • MP3"
-                            Source.BANDCAMP -> "44.1 kHz • 320 kbps • MP3"
-                            Source.LOCAL -> "44.1 kHz • Lossless • FLAC"
-                            else -> "44.1 kHz • 320 kbps • MP3"
-                        }
-                    }
-
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -1254,24 +1227,6 @@ internal fun FullPlayer(
                             style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
                             color = whiteDim,
                         )
-
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = Color.White.copy(alpha = 0.08f),
-                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)),
-                            modifier = Modifier.height(24.dp),
-                        ) {
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier.padding(horizontal = 10.dp),
-                            ) {
-                                Text(
-                                    text = qualityLabel,
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                    color = whiteDim,
-                                )
-                            }
-                        }
 
                         Text(
                             text = if (duration > 0) formatMillis(duration) else "--:--",
@@ -1465,7 +1420,10 @@ internal fun FullPlayer(
                         horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        IconButton(onClick = onToggleShuffle) {
+                        IconButton(
+                            onClick = onToggleShuffle,
+                            modifier = Modifier.m3ePress(pressedScale = 0.88f, defaultRadius = 26.dp, pressedRadius = 14.dp),
+                        ) {
                             Icon(
                                 Icons.Rounded.Shuffle,
                                 contentDescription = "Перемешать",
@@ -1481,7 +1439,10 @@ internal fun FullPlayer(
                                 .background(Color.White.copy(alpha = 0.10f)),
                         )
 
-                        IconButton(onClick = onToggleRepeat) {
+                        IconButton(
+                            onClick = onToggleRepeat,
+                            modifier = Modifier.m3ePress(pressedScale = 0.88f, defaultRadius = 26.dp, pressedRadius = 14.dp),
+                        ) {
                             Icon(
                                 imageVector = if (repeatOne) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
                                 contentDescription = "Повтор",
@@ -1499,7 +1460,9 @@ internal fun FullPlayer(
 
                         IconButton(
                             onClick = onToggleLike,
-                            modifier = Modifier.size(if (isLandscape || isCompact) 44.dp else 56.dp),
+                            modifier = Modifier
+                                .size(if (isLandscape || isCompact) 44.dp else 56.dp)
+                                .m3ePress(pressedScale = 0.88f, defaultRadius = 28.dp, pressedRadius = 14.dp),
                         ) {
                             if (isLiked) {
                                 LottieAnimation(
@@ -1539,13 +1502,13 @@ internal fun FullPlayer(
                     // Активная кнопка: полностью непрозрачная, залита цветом темы, без обводки
                     Modifier
                         .size(buttonSize)
-                        .clip(CircleShape)
+                        .m3ePress(pressedScale = 0.88f, defaultRadius = 26.dp, pressedRadius = 14.dp)
                         .background(playBtnColor)
                 } else {
                     // Неактивная кнопка: деликатная полупрозрачность со слабым мягким верхним бликом
                     Modifier
                         .size(buttonSize)
-                        .clip(CircleShape)
+                        .m3ePress(pressedScale = 0.88f, defaultRadius = 26.dp, pressedRadius = 14.dp)
                         .background(
                             Brush.verticalGradient(
                                 listOf(Color.White.copy(alpha = 0.12f), Color.White.copy(alpha = 0.05f))

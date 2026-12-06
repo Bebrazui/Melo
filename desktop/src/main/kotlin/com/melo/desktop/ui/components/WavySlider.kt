@@ -87,7 +87,7 @@ fun WavySlider(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(38.dp)
+            .height(30.dp)
             .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)

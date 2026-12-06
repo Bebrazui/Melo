@@ -70,3 +70,8 @@ tasks.register<JavaExec>("generateSnapshots") {
     classpath = sourceSets["main"].runtimeClasspath
 }
 
+tasks.register<JavaExec>("runAudioTest") {
+    mainClass.set("com.melo.desktop.test.DesktopAudioTestKt")
+    classpath = sourceSets["main"].runtimeClasspath
+}
+

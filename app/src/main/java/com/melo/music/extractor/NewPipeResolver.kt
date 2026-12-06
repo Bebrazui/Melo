@@ -94,7 +94,7 @@ object NewPipeResolver {
     fun isSupported(url: String): Boolean =
         isYouTube(url) || isSoundCloud(url) || isBandcamp(url)
 
-    private fun serviceFor(url: String): StreamingService = when {
+    internal fun serviceFor(url: String): StreamingService = when {
         isSoundCloud(url) -> ServiceList.SoundCloud
         isBandcamp(url) -> ServiceList.Bandcamp
         else -> ServiceList.YouTube
@@ -110,22 +110,23 @@ object NewPipeResolver {
         val info = StreamInfo.getInfo(serviceFor(url), url)
         val t2 = android.os.SystemClock.elapsedRealtime()
         val candidates = info.audioStreams.filter { it.content.isNotBlank() }
-        val audio = if (isSoundCloud(url)) {
-            // SoundCloud: прогрессив (cf-media) и aac_160k (Go+) отдают 403 для анонима.
-            // Берём бесплатный HLS < 160 кбит/с (mp3 128 / opus).
+        val ordered = if (isSoundCloud(url)) {
             val hls = candidates.filter { it.deliveryMethod == DeliveryMethod.HLS }
-            hls.forEach {
-                // android.util.Log.e("MeloSC", "hls br=${it.averageBitrate} url=${it.content.take(60)}")
-            }
-            hls.filter { it.averageBitrate in 1 until 160 }.maxByOrNull { it.averageBitrate }
+            val best = hls.filter { it.averageBitrate in 1 until 160 }.maxByOrNull { it.averageBitrate }
                 ?: hls.filter { it.averageBitrate <= 0 }.firstOrNull()
                 ?: hls.minByOrNull { it.averageBitrate }
                 ?: candidates.maxByOrNull { it.averageBitrate }
+            listOfNotNull(best)
         } else {
-            // YouTube/Bandcamp: прогрессив проще для ExoPlayer.
-            candidates.filter { it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP }.maxByOrNull { it.averageBitrate }
-                ?: candidates.maxByOrNull { it.averageBitrate }
-        } ?: throw IllegalStateException("NewPipe не нашёл аудио-потоков")
+            // YouTube/Bandcamp: сначала прогрессив по убыванию битрейта, затем остальные (другие itag/CDN на случай 503).
+            val prog = candidates.filter { it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP }
+                .sortedByDescending { it.averageBitrate }
+            val rest = candidates.filter { it.deliveryMethod != DeliveryMethod.PROGRESSIVE_HTTP }
+                .sortedByDescending { it.averageBitrate }
+            prog + rest
+        }
+        val audio = ordered.firstOrNull() ?: throw IllegalStateException("NewPipe не нашёл аудио-потоков")
+        val altUrls = ordered.drop(1).map { it.content }.distinct().take(4)
         val t3 = android.os.SystemClock.elapsedRealtime()
         val source = when {
             isSoundCloud(url) -> Source.SOUNDCLOUD
@@ -150,6 +151,7 @@ object NewPipeResolver {
             thumbnailUrl = info.thumbnails.firstOrNull()?.url,
             artist = author,
             videoUrl = video?.content,
+            altAudioUrls = altUrls,
         )
     }
 
@@ -215,287 +217,31 @@ object NewPipeResolver {
             }.getOrNull()
         }
 
-    fun search(context: Context, query: String): Flow<List<TrackItem>> = channelFlow {
-        ensureInit(context)
 
-        // Если в поле вставили ссылку — предлагаем только этот трек.
-        if (isTrackUrl(query)) {
-            val item = resolveSingleTrack(context, query.trim())
-            if (item != null) send(listOf(item))
-            return@channelFlow
-        }
+    fun search(context: Context, query: String): Flow<List<TrackItem>> =
+        NewPipeSearch.search(context, query)
 
-        val mutex = Mutex()
-        val allItems = mutableListOf<TrackItem>()
+    fun getSuggestions(query: String): List<String> =
+        NewPipeSearch.getSuggestions(query)
 
-        // 1. YouTube Music — главный источник. Его порядок Google ранжирует сам по популярности/ML,
-        // поэтому результаты YouTube выводим первыми и сохраняем их исходный порядок.
-        launch(Dispatchers.IO) {
-            val ytItems = searchYouTube(query)
-            if (ytItems.isNotEmpty()) {
-                mutex.withLock {
-                    allItems.addAll(0, ytItems)
-                    send(allItems.toList())
-                }
-            }
-        }
+    suspend fun searchOne(context: Context, query: String): TrackItem? =
+        NewPipeSearch.searchOne(context, query)
 
-        // 2. SoundCloud — дополнительный источник (подмешивается в конец)
-        launch(Dispatchers.IO) {
-            val scItems = runCatching {
-                SoundCloudFix.ensure(context)
-                val tracks = try {
-                    searchService(ServiceList.SoundCloud, query, Source.SOUNDCLOUD, listOf("tracks"))
-                } catch (e: Exception) {
-                    SoundCloudFix.invalidate(context)
-                    SoundCloudFix.ensure(context)
-                    searchService(ServiceList.SoundCloud, query, Source.SOUNDCLOUD, listOf("tracks"))
-                }
-                val artists = SoundCloudFix.searchUsers(context, query, limit = 3)
-                artists + tracks
-            }.getOrDefault(emptyList()).take(15)
+    suspend fun resolveArtistChannelUrl(artist: TrackItem): String? =
+        NewPipeArtists.resolveArtistChannelUrl(artist)
 
-            if (scItems.isNotEmpty()) {
-                mutex.withLock {
-                    allItems.addAll(scItems)
-                    send(allItems.toList())
-                }
-            }
-        }
-
-        // 3. Bandcamp — дополнительный источник (в конец)
-        launch(Dispatchers.IO) {
-            val bcItems = runCatching {
-                BandcampSearcher.search(query)
-            }.getOrDefault(emptyList()).take(10)
-
-            if (bcItems.isNotEmpty()) {
-                mutex.withLock {
-                    allItems.addAll(bcItems)
-                    send(allItems.toList())
-                }
-            }
-        }
-    }
-
-    /** Нативный поиск YouTube Music (InnerTube) с фолбэком на NewPipe. */
-    private suspend fun searchYouTube(query: String): List<TrackItem> {
-        // 1. Пробуем нативный InnerTube API (тот же поиск, что в официальном YouTube Music с ML-ранжированием)
-        val fromInnerTube = runCatching {
-            YouTubeMusicSearcher.search(query)
-        }.getOrNull()
-
-        if (!fromInnerTube.isNullOrEmpty()) {
-            return fromInnerTube
-        }
-
-        // 2. Фолбэк на NewPipe, если сеть/InnerTube временно недоступен
-        return coroutineScope {
-            val service = ServiceList.YouTube
-            val songsDeferred = async {
-                runCatching {
-                    SearchInfo.getInfo(
-                        service,
-                        service.searchQHFactory.fromQuery(query, listOf("music_songs"), ""),
-                    ).relatedItems.filterIsInstance<StreamInfoItem>().map { it.toTrackItem(Source.YOUTUBE_MUSIC) }
-                }.getOrDefault(emptyList())
-            }
-
-            val artistsDeferred = async {
-                runCatching {
-                    SearchInfo.getInfo(
-                        service,
-                        service.searchQHFactory.fromQuery(query, listOf("music_artists"), ""),
-                    ).relatedItems.filterIsInstance<ChannelInfoItem>().map { it.toArtistItem(Source.YOUTUBE_MUSIC) }
-                }.getOrDefault(emptyList())
-            }
-
-            val albumsDeferred = async {
-                runCatching {
-                    SearchInfo.getInfo(
-                        service,
-                        service.searchQHFactory.fromQuery(query, listOf("music_albums"), ""),
-                    ).relatedItems.filterIsInstance<PlaylistInfoItem>().map { it.toAlbumItem(Source.YOUTUBE_MUSIC) }
-                }.getOrDefault(emptyList())
-            }
-
-            val artists = artistsDeferred.await()
-            val albums = albumsDeferred.await()
-            val songs = songsDeferred.await()
-
-            artists.take(2) + albums.take(2) + songs
-        }
-    }
-
-    /**
-     * Подсказки для поиска через YouTube suggest API.
-     * Возвращает список строк — кандидатов для autocomplete.
-     */
-    fun getSuggestions(query: String): List<String> {
-        if (query.isBlank()) return emptyList()
-        return try {
-            val url = "https://suggestqueries.google.com/complete/search" +
-                "?client=firefox&ds=yt&q=${
-                    java.net.URLEncoder.encode(query.trim(), "UTF-8")
-                }"
-            val request = okhttp3.Request.Builder()
-                .url(url)
-                .header("User-Agent", "Mozilla/5.0")
-                .build()
-            val client = okhttp3.OkHttpClient.Builder()
-                .callTimeout(5, java.util.concurrent.TimeUnit.SECONDS)
-                .build()
-            client.newCall(request).execute().use { resp ->
-                if (!resp.isSuccessful) return emptyList()
-                val body = resp.body?.string() ?: return emptyList()
-                // Ответ — JSON array: [query, [suggestion1, suggestion2, ...]]
-                val json = org.json.JSONArray(body)
-                if (json.length() < 2) return emptyList()
-                val arr = json.getJSONArray(1)
-                (0 until arr.length()).mapNotNull { arr.optString(it)?.takeIf { s -> s.isNotBlank() } }
-            }
-        } catch (_: Exception) {
-            emptyList()
-        }
-    }
-
-    /** Разрешает официальный YouTube Music канал артиста по имени или URL. */
-    suspend fun resolveArtistChannelUrl(artist: TrackItem): String? = withContext(Dispatchers.IO) {
-        if (isYouTube(artist.url) && (artist.url.contains("/channel/") || artist.url.contains("/@") || artist.url.contains("/user/"))) {
-            return@withContext artist.url
-        }
-        val cleanName = cleanArtistName(artist.title) ?: artist.title
-        runCatching {
-            val search = SearchInfo.getInfo(
-                ServiceList.YouTube,
-                ServiceList.YouTube.searchQHFactory.fromQuery(cleanName, listOf("music_artists"), "")
-            )
-            val channels = search.relatedItems.filterIsInstance<ChannelInfoItem>()
-            val target = normalizeArtistName(cleanName)
-            val exact = channels.firstOrNull { ch ->
-                normalizeArtistName(ch.name) == target
-            }
-            exact?.url ?: channels.firstOrNull { ch ->
-                val norm = normalizeArtistName(ch.name)
-                norm == target || norm == "$target - topic" || norm == "$target official"
-            }?.url
-        }.getOrNull()
-    }
-
-    /**
-     * Треки исполнителя: ТОЛЬКО официальные треки с канала артиста.
-     * Поиск используется исключительно как запасной вариант, если канала нет.
-     */
     suspend fun artistTracks(context: Context, artist: TrackItem): List<TrackItem> =
-        withContext(Dispatchers.IO) {
-            ensureInit(context)
-            val cleanName = cleanArtistName(artist.title) ?: artist.title
-            val channelUrl = if (artist.url.startsWith("http") && (artist.url.contains("/channel/") || artist.url.contains("/@") || artist.url.contains("/user/"))) {
-                artist.url
-            } else {
-                resolveArtistChannelUrl(artist)
-            }
+        NewPipeArtists.artistTracks(context, artist)
 
-            val viaChannel = if (channelUrl != null && channelUrl.startsWith("http")) {
-                runCatching { channelTracks(channelUrl) }
-                    .onFailure {
-                        android.util.Log.e(
-                            "MeloArtist",
-                            "artistTracks viaChannel FAILED: ${it.javaClass.simpleName}: ${it.message}",
-                        )
-                    }
-                    .getOrDefault(emptyList())
-            } else {
-                emptyList()
-            }
-
-            // Если треки получены напрямую с официального канала артиста — возвращаем ТОЛЬКО их!
-            // Никаких сторонних треков из общего поиска не подмешивается.
-            if (viaChannel.isNotEmpty()) {
-                android.util.Log.e("MeloArtist", "artistTracks $cleanName: strictly viaChannel count=${viaChannel.size}")
-                return@withContext viaChannel
-            }
-
-            // Запасной поиск треков (только если у исполнителя нет доступного канала)
-            val fromSearch = runCatching {
-                val raw = when (artist.source) {
-                    Source.SOUNDCLOUD -> {
-                        SoundCloudFix.ensure(context)
-                        searchService(ServiceList.SoundCloud, cleanName, Source.SOUNDCLOUD, listOf("tracks"))
-                    }
-                    Source.BANDCAMP -> BandcampSearcher.search(cleanName)
-                    else -> searchService(ServiceList.YouTube, cleanName, Source.YOUTUBE_MUSIC, listOf("music_songs"))
-                }
-                raw.filter { artistMatches(it.uploader, cleanName, it.title) }
-            }.getOrDefault(emptyList())
-
-            android.util.Log.e("MeloArtist", "artistTracks $cleanName: fallback search count=${fromSearch.size}")
-            fromSearch.distinctBy { it.url }
-        }
-
-    /** Альбомы/релизы исполнителя (вкладка ALBUMS канала, иначе поиск music_albums). */
     suspend fun artistAlbums(context: Context, artist: TrackItem): List<TrackItem> =
-        withContext(Dispatchers.IO) {
-            ensureInit(context)
-            val channelUrl = if (artist.url.startsWith("http") && (artist.url.contains("/channel/") || artist.url.contains("/@") || artist.url.contains("/user/"))) {
-                artist.url
-            } else {
-                resolveArtistChannelUrl(artist)
-            }
+        NewPipeArtists.artistAlbums(context, artist)
 
-            val viaChannel = if (channelUrl != null && channelUrl.startsWith("http")) {
-                runCatching {
-                    val service = serviceFor(channelUrl)
-                    val channel = ChannelInfo.getInfo(service, channelUrl)
-                    val tab = channel.tabs.firstOrNull { lh ->
-                        lh.contentFilters.any { it == ChannelTabs.ALBUMS }
-                    } ?: throw IllegalStateException("no ALBUMS tab, all=${channel.tabs.map { it.contentFilters }}")
-                    ChannelTabInfo.getInfo(service, tab).relatedItems
-                        .filterIsInstance<PlaylistInfoItem>()
-                        .map { pl ->
-                            TrackItem(
-                                title = pl.name,
-                                uploader = cleanArtistName(artist.title) ?: artist.title,
-                                url = pl.url,
-                                durationSeconds = 0,
-                                thumbnailUrl = pl.thumbnails.maxByOrNull { it.height }?.url
-                                    ?: pl.thumbnails.firstOrNull()?.url,
-                                source = artist.source,
-                                kind = ItemKind.ALBUM,
-                            )
-                        }
-                }.onFailure {
-                    android.util.Log.e(
-                        "MeloArtist",
-                        "albums viaChannel FAILED: ${it.javaClass.simpleName}: ${it.message}",
-                    )
-                }.getOrDefault(emptyList())
-            } else {
-                emptyList()
-            }
-            if (viaChannel.isNotEmpty()) return@withContext viaChannel
-
-            // Запасной поиск альбомов со строгой фильтрацией
-            runCatching {
-                SearchInfo.getInfo(
-                    ServiceList.YouTube,
-                    ServiceList.YouTube.searchQHFactory.fromQuery(artist.title, listOf("music_albums"), ""),
-                ).relatedItems.filterIsInstance<PlaylistInfoItem>()
-                    .map { it.toAlbumItem(Source.YOUTUBE_MUSIC) }
-                    .filter { albumMatches(it.uploader, artist.title) }
-            }.getOrDefault(emptyList())
-        }
-
-    /** Совпадение релиза со строгим именем исполнителя. */
-    private fun albumMatches(uploader: String?, artistName: String): Boolean {
-        val u = uploader?.let(::normalizeArtistName) ?: return false
-        val n = normalizeArtistName(artistName)
-        if (u.isBlank() || n.isBlank()) return false
-        if (u == n) return true
-        val parts = u.split(Regex("[,&/+]|\\b(feat\\.?|ft\\.?|featuring|vs\\.?|with|x|и)\\b", RegexOption.IGNORE_CASE))
-            .map { normalizeArtistName(it) }
-        return parts.any { it == n }
-    }
+    suspend fun similarArtists(
+        context: Context,
+        artist: TrackItem,
+        seedTracks: List<TrackItem>? = null,
+    ): List<TrackItem> =
+        NewPipeArtists.similarArtists(context, artist, seedTracks)
 
     /** Извлекает video id из YouTube-ссылки (?v=ID или youtu.be/ID). */
     private fun videoId(url: String): String? =
@@ -593,59 +339,6 @@ object NewPipeResolver {
             }.getOrDefault(emptyList())
         }
 
-    /**
-     * Похожие исполнители: берём related-граф топ-трека исполнителя, собираем
-     * чужие имена uploaders и подтягиваем на каждого настоящего артиста
-     * (аватар + канал) через music_artists поиск. Максимум 4 запроса параллельно.
-     *
-     * [seedTracks] — уже загруженные треки исполнителя (чтобы не качать вкладку
-     * канала второй раз); если пусто, загрузим сами.
-     */
-    suspend fun similarArtists(
-        context: Context,
-        artist: TrackItem,
-        seedTracks: List<TrackItem>? = null,
-    ): List<TrackItem> =
-        withContext(Dispatchers.IO) {
-            ensureInit(context)
-            val own = seedTracks?.takeIf { it.isNotEmpty() }
-                ?: runCatching { artistTracks(context, artist) }.getOrDefault(emptyList())
-            val top = own.maxByOrNull { it.viewCount } ?: own.firstOrNull()
-                ?: return@withContext emptyList()
-            val related = runCatching { relatedTracks(context, top) }.getOrDefault(emptyList())
-            val self = normalizeArtistName(artist.title)
-            val names = related.asSequence()
-                .mapNotNull { it.uploader?.let(::normalizeArtistName) }
-                .filter { it.isNotBlank() && it != self }
-                .distinct()
-                .take(4)
-                .toList()
-            if (names.isEmpty()) return@withContext emptyList()
-            coroutineScope {
-                names.map { name ->
-                    async {
-                        runCatching {
-                            SearchInfo.getInfo(
-                                ServiceList.YouTube,
-                                ServiceList.YouTube.searchQHFactory.fromQuery(name, listOf("music_artists"), ""),
-                            ).relatedItems.filterIsInstance<ChannelInfoItem>()
-                                .firstOrNull()?.toArtistItem(Source.YOUTUBE_MUSIC)
-                        }.getOrNull()
-                    }
-                }.awaitAll().filterNotNull()
-                    .filter { normalizeArtistName(it.title) != self }
-                    .distinctBy { it.url }
-                    .take(6)
-            }
-        }
-
-    private fun normalizeArtistName(name: String): String =
-        name.lowercase()
-            .removeSuffix(" - topic")
-            .removeSuffix(" official")
-            .removeSuffix("vevo")
-            .replace(Regex("[\"']"), "")
-            .trim()
 
     /** Треки альбома/плейлиста по ссылке. */
     suspend fun albumTracks(context: Context, albumUrl: String): List<TrackItem> =
@@ -683,103 +376,6 @@ object NewPipeResolver {
             (info.name ?: "Импорт") to tracks
         }
 
-    /** Лучшее совпадение по тексту (для матчинга импортируемых треков). */
-    suspend fun searchOne(context: Context, query: String): TrackItem? =
-        withContext(Dispatchers.IO) {
-            ensureInit(context)
-            runCatching { searchYouTube(query) }.getOrDefault(emptyList())
-                .firstOrNull { it.kind == ItemKind.TRACK }
-        }
-
-    /** Совпадает ли исполнитель трека с именем артиста (с учётом Topic, VEVO, коллабораций и названий). */
-    private fun artistMatches(uploader: String?, name: String, trackTitle: String? = null): Boolean {
-        val n = normalizeArtistName(name)
-        if (n.isBlank()) return false
-        val u = uploader?.let(::normalizeArtistName)
-        if (u != null && u.isNotBlank()) {
-            if (u == n) return true
-            // Поддержка коллабораций: "Artist 1, Artist 2" или "Artist 1 feat. Artist 2"
-            val parts = u.split(Regex("[,&/+]|\\b(feat\\.?|ft\\.?|featuring|vs\\.?|with|x|и)\\b", RegexOption.IGNORE_CASE))
-            if (parts.any { normalizeArtistName(it) == n }) return true
-            // Матчинг по границам слов (чтобы "OG" не подходило под "OG Buda", "Платина" не цепляло сторонние фразы)
-            val pattern = Regex("\\b" + Regex.escape(n) + "\\b", RegexOption.IGNORE_CASE)
-            if (pattern.containsMatchIn(u)) return true
-        }
-
-        if (trackTitle != null) {
-            val titleLower = trackTitle.lowercase().trim()
-            if (titleLower.startsWith("$n - ") || titleLower.startsWith("$n – ") || titleLower.startsWith("$n — ") || titleLower.startsWith("$n : ")) {
-                return true
-            }
-        }
-        return false
-    }
-
-    private fun channelTracks(channelUrl: String): List<TrackItem> {
-        val service = serviceFor(channelUrl)
-        val source = when {
-            isSoundCloud(channelUrl) -> Source.SOUNDCLOUD
-            isBandcamp(channelUrl) -> Source.BANDCAMP
-            else -> Source.YOUTUBE_MUSIC
-        }
-        val channel = runCatching { ChannelInfo.getInfo(service, channelUrl) }
-            .onFailure {
-                android.util.Log.e(
-                    "MeloArtist",
-                    "ChannelInfo FAILED $channelUrl: ${it.javaClass.simpleName}: ${it.message}",
-                )
-            }
-            .getOrNull() ?: return emptyList()
-        val tab = channel.tabs.firstOrNull { lh ->
-            lh.contentFilters.any { it == ChannelTabs.TRACKS || it == ChannelTabs.VIDEOS }
-        } ?: channel.tabs.firstOrNull() ?: run {
-            android.util.Log.e("MeloArtist", "no usable tab, all=${channel.tabs.map { it.contentFilters }}")
-            return emptyList()
-        }
-        val tabInfo = ChannelTabInfo.getInfo(service, tab)
-        val items = tabInfo.relatedItems.filterIsInstance<StreamInfoItem>().toMutableList()
-        android.util.Log.e("MeloArtist", "tab=${tab.contentFilters} firstPage=${items.size}")
-        // Пагинация вкладки канала: без этого видны только первые ~30 треков.
-        var page = tabInfo.nextPage
-        var guard = 0
-        while (org.schabi.newpipe.extractor.Page.isValid(page) && guard < 25) {
-            val result = runCatching {
-                ChannelTabInfo.getMoreItems(service, tab, page)
-            }.onFailure {
-                android.util.Log.e("MeloArtist", "page ${guard + 1} FAILED: ${it.javaClass.simpleName}: ${it.message}")
-            }.getOrNull() ?: break
-            val more = result.items.filterIsInstance<StreamInfoItem>()
-            if (more.isEmpty()) break
-            items += more
-            android.util.Log.e("MeloArtist", "page ${guard + 1}: +${more.size} (total ${items.size})")
-            page = if (result.hasNextPage()) result.nextPage else null
-            guard++
-        }
-        return items.distinctBy { it.url }.map { it.toTrackItem(source) }
-    }
-
-    private fun searchService(
-        service: StreamingService,
-        query: String,
-        source: Source,
-        contentFilters: List<String>?,
-    ): List<TrackItem> {
-        val handler = if (contentFilters != null) {
-            service.searchQHFactory.fromQuery(query, contentFilters, "")
-        } else {
-            service.searchQHFactory.fromQuery(query)
-        }
-        val info = SearchInfo.getInfo(service, handler)
-        val items = mutableListOf<TrackItem>()
-        for (item in info.relatedItems) {
-            when (item) {
-                is StreamInfoItem -> items.add(item.toTrackItem(source))
-                is ChannelInfoItem -> items.add(item.toArtistItem(source))
-                is PlaylistInfoItem -> items.add(item.toAlbumItem(source))
-            }
-        }
-        return items
-    }
 
     /**
      * «Рекомендации» — популярная музыка с YouTube Music по региону устройства.
@@ -823,55 +419,57 @@ object NewPipeResolver {
         else -> "popular music"
     }
 
-    private fun fixThumb(url: String?, source: Source): String? {
-        if (url == null) return null
-        if (source == Source.SOUNDCLOUD || url.contains("sndcdn.com") || url.contains("soundcloud.com")) {
-            if (url.contains("default_avatar")) return url
-            return url.replace(Regex("-(?:large|badge|small|mini)\\.(jpg|jpeg|png)"), "-t500x500.$1")
-        }
-        return url
-    }
 
-    private fun StreamInfoItem.toTrackItem(source: Source) = TrackItem(
-        title = name,
-        uploader = uploaderName?.takeIf { it.isNotBlank() },
-        url = url,
-        durationSeconds = duration,
-        thumbnailUrl = fixThumb(
-            thumbnails.maxByOrNull { it.height }?.url ?: thumbnails.firstOrNull()?.url,
-            source,
-        ),
-        source = source,
-        kind = ItemKind.TRACK,
-        viewCount = runCatching { viewCount }.getOrDefault(0L),
-    )
-
-    private fun ChannelInfoItem.toArtistItem(source: Source) = TrackItem(
-        title = name,
-        uploader = "Исполнитель",
-        url = url,
-        durationSeconds = 0,
-        thumbnailUrl = fixThumb(
-            thumbnails.maxByOrNull { it.height }?.url ?: thumbnails.firstOrNull()?.url,
-            source,
-        ),
-        source = source,
-        kind = ItemKind.ARTIST,
-    )
-
-    private fun PlaylistInfoItem.toAlbumItem(source: Source) = TrackItem(
-        title = name,
-        uploader = uploaderName?.takeIf { it.isNotBlank() },
-        url = url,
-        durationSeconds = 0,
-        thumbnailUrl = fixThumb(
-            thumbnails.maxByOrNull { it.height }?.url ?: thumbnails.firstOrNull()?.url,
-            source,
-        ),
-        source = source,
-        kind = ItemKind.ALBUM,
-    )
 }
+
+private fun fixThumb(url: String?, source: Source): String? {
+    if (url == null) return null
+    if (source == Source.SOUNDCLOUD || url.contains("sndcdn.com") || url.contains("soundcloud.com")) {
+        if (url.contains("default_avatar")) return url
+        return url.replace(Regex("-(?:large|badge|small|mini)\\.(jpg|jpeg|png)"), "-t500x500.$1")
+    }
+    return url
+}
+
+internal fun StreamInfoItem.toTrackItem(source: Source) = TrackItem(
+    title = name,
+    uploader = uploaderName?.takeIf { it.isNotBlank() },
+    url = url,
+    durationSeconds = duration,
+    thumbnailUrl = fixThumb(
+        thumbnails.maxByOrNull { it.height }?.url ?: thumbnails.firstOrNull()?.url,
+        source,
+    ),
+    source = source,
+    kind = ItemKind.TRACK,
+    viewCount = runCatching { viewCount }.getOrDefault(0L),
+)
+
+internal fun ChannelInfoItem.toArtistItem(source: Source) = TrackItem(
+    title = name,
+    uploader = "Исполнитель",
+    url = url,
+    durationSeconds = 0,
+    thumbnailUrl = fixThumb(
+        thumbnails.maxByOrNull { it.height }?.url ?: thumbnails.firstOrNull()?.url,
+        source,
+    ),
+    source = source,
+    kind = ItemKind.ARTIST,
+)
+
+internal fun PlaylistInfoItem.toAlbumItem(source: Source) = TrackItem(
+    title = name,
+    uploader = uploaderName?.takeIf { it.isNotBlank() },
+    url = url,
+    durationSeconds = 0,
+    thumbnailUrl = fixThumb(
+        thumbnails.maxByOrNull { it.height }?.url ?: thumbnails.firstOrNull()?.url,
+        source,
+    ),
+    source = source,
+    kind = ItemKind.ALBUM,
+)
 
 /** Статистика трека с YouTube. */
 data class TrackStats(

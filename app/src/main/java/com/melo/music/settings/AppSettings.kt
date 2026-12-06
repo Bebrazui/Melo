@@ -6,8 +6,10 @@ import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.melo.music.playback.PlaybackService
 
 /** Простые настройки приложения (реактивные для Compose). */
 object AppSettings {
@@ -24,6 +26,7 @@ object AppSettings {
     private const val KEY_HIGH_REFRESH_RATE = "high_refresh_rate"
     private const val KEY_MORE_EFFECTS = "more_effects"
     private const val KEY_SOLID_BACKGROUND = "solid_background"
+    private const val KEY_CROSSFADE_SEC = "crossfade_sec"
 
     private var prefs: SharedPreferences? = null
 
@@ -71,6 +74,10 @@ object AppSettings {
     var solidBackground by mutableStateOf(false)
         private set
 
+    /** Длительность кроссфейда между треками в секундах (0 = выключен). */
+    var crossfadeSeconds by mutableIntStateOf(4)
+        private set
+
     fun init(context: Context) {
         prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         karaoke = prefs?.getBoolean(KEY_KARAOKE, false) ?: false
@@ -84,6 +91,8 @@ object AppSettings {
         highRefreshRate = prefs?.getBoolean(KEY_HIGH_REFRESH_RATE, true) ?: true
         moreEffects = prefs?.getBoolean(KEY_MORE_EFFECTS, false) ?: false
         solidBackground = prefs?.getBoolean(KEY_SOLID_BACKGROUND, false) ?: false
+        crossfadeSeconds = (prefs?.getInt(KEY_CROSSFADE_SEC, 4) ?: 4).coerceIn(0, 12)
+        PlaybackService.crossfadeMs = crossfadeSeconds * 1000
     }
 
     fun setSeenWelcome() {
@@ -135,6 +144,13 @@ object AppSettings {
     fun updateSolidBackground(value: Boolean) {
         solidBackground = value
         prefs?.edit()?.putBoolean(KEY_SOLID_BACKGROUND, value)?.apply()
+    }
+
+    fun updateCrossfadeSeconds(seconds: Int) {
+        val clamped = seconds.coerceIn(0, 12)
+        crossfadeSeconds = clamped
+        PlaybackService.crossfadeMs = clamped * 1000
+        prefs?.edit()?.putInt(KEY_CROSSFADE_SEC, clamped)?.apply()
     }
 
     /**

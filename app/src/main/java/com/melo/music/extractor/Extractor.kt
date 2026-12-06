@@ -24,6 +24,8 @@ data class ResolvedTrack(
     val videoUrl: String? = null,
     /** Является ли трек 30-секундным сниппетом (SoundCloud Go/Preview). */
     val isSnipped: Boolean = false,
+    /** Запасные потоки того же трека (другой itag/CDN) на случай 503/таймаута. */
+    val altAudioUrls: List<String> = emptyList(),
 )
 
 /** Определяет, является ли аудио-URL HLS-потоком (.m3u8, CloudFront HLS или SoundCloud media-streaming). */

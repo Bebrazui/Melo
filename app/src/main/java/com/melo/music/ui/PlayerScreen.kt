@@ -179,6 +179,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -386,20 +387,20 @@ fun PlayerScreen(
     var miniArtBounds by remember { mutableStateOf<Rect?>(null) }
     var artistOpen by rememberSaveable(stateSaver = TrackSaver.singleSaver()) { mutableStateOf<TrackItem?>(null) }
     var activeSheet by remember { mutableStateOf<ActivePlayerSheet?>(null) }
-    var searchMode by rememberSaveable { mutableStateOf(false) }
+    val searchVm: SearchViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
+    val searchMode by searchVm.searchMode.collectAsState()
     var homeSettings by remember { mutableStateOf(false) }
     // Экран входа: при первом запуске обязателен (не закрыть), из «Аккаунта» — закрываемый.
     var authVisible by remember { mutableStateOf(!com.melo.music.settings.AppSettings.seenWelcome) }
     var authDismissible by remember { mutableStateOf(false) }
-    var libraryVersion by remember { mutableIntStateOf(0) }
-    var history by remember { mutableStateOf(HistoryManager.getAll()) }
-    var query by rememberSaveable { mutableStateOf("") }
-    var ghostSuggestions by remember { mutableStateOf<List<String>>(emptyList()) }
-    var ghostIndex by remember { mutableIntStateOf(0) }
+    val history by HistoryManager.historyFlow.collectAsState()
+    val query by searchVm.query.collectAsState()
+    val ghostSuggestion by searchVm.ghostSuggestion.collectAsState()
     var recommendations by rememberSaveable(stateSaver = TrackSaver.listOfSaver()) { mutableStateOf<List<TrackItem>>(emptyList()) }
-    var searchResults by rememberSaveable(stateSaver = TrackSaver.listOfSaver()) { mutableStateOf<List<TrackItem>>(emptyList()) }
-    var searchLoading by rememberSaveable { mutableStateOf(false) }
-    var searchError by rememberSaveable { mutableStateOf<String?>(null) }
+    val searchResults by searchVm.searchResults.collectAsState()
+    val searchLoading by searchVm.searchLoading.collectAsState()
+    val searchError by searchVm.searchError.collectAsState()
+    val userResults by searchVm.userResults.collectAsState()
     var listTitle by rememberSaveable { mutableStateOf(recommendationsTitle) }
     var listLoading by rememberSaveable { mutableStateOf(true) }
     var listError by rememberSaveable { mutableStateOf<String?>(null) }
@@ -426,20 +427,17 @@ fun PlayerScreen(
     // «Sea» — бесконечная персональная волна (радио YouTube Music + наш реранк).
     var seaActive by rememberSaveable { mutableStateOf(false) }
     var seaLoading by remember { mutableStateOf(false) }
-    // Избранное — сохраняется в SharedPreferences.
-    var likedVersion by remember { mutableIntStateOf(0) }
-    fun getLiked(): MutableList<TrackItem> = FavoritesManager.getAll()
+    // Избранное — реактивный StateFlow из Room.
+    val favoritesList by FavoritesManager.favoritesFlow.collectAsState()
     fun isLiked(item: TrackItem): Boolean = FavoritesManager.isLiked(item)
     fun toggleLike(item: TrackItem) {
         val nowLiked = FavoritesManager.toggle(item)
-        likedVersion++
         if (nowLiked && com.melo.music.settings.AppSettings.autoDownloadFavorites) {
             com.melo.music.offline.TrackDownloader.download(context, item)
         }
     }
 
-    // Поиск людей + открытый чужой профиль.
-    var userResults by remember { mutableStateOf<List<com.melo.music.profile.MeloProfile>>(emptyList()) }
+    // Открытый чужой профиль.
     var profileOpen by remember { mutableStateOf<com.melo.music.profile.MeloProfile?>(null) }
 
     val controller = playerProvider()
@@ -449,7 +447,9 @@ fun PlayerScreen(
 
     // Виджет на главном экране: отражает текущий трек и состояние.
     val widgetCtx = androidx.compose.ui.platform.LocalContext.current
-    val widgetLiked = run { likedVersion; nowPlaying?.let { isLiked(it) } ?: false }
+    val widgetLiked = remember(favoritesList, nowPlaying?.url) {
+        nowPlaying?.let { isLiked(it) } ?: false
+    }
     LaunchedEffect(nowPlaying?.url, isPlaying, widgetLiked) {
         com.melo.music.widget.WidgetUpdater.setNowPlaying(
             widgetCtx,
@@ -644,56 +644,16 @@ fun PlayerScreen(
         }
     }
 
-    // Дебаунс: подгружаем подсказки через 2с, затем циклически переключаем каждые 2с.
-    LaunchedEffect(query) {
-        ghostSuggestions = emptyList()
-        ghostIndex = 0
-        if (query.isBlank() || searchMode) return@LaunchedEffect
-        delay(2000)
-        val results = withContext(Dispatchers.IO) { onGetSuggestions(query) }
-        val q = query.trim().lowercase()
-        // Берём до 5 вариантов, которые дополняют ввод.
-        ghostSuggestions = results.filter { s ->
-            val rest = s.trim().lowercase()
-            rest != q && rest.startsWith(q)
-        }.take(5)
-        // Циклическое переключение каждые 2с.
-        while (ghostSuggestions.isNotEmpty()) {
-            delay(2000)
-            ghostIndex = (ghostIndex + 1) % ghostSuggestions.size
-        }
-    }
-
-    var searchJob: kotlinx.coroutines.Job? by remember { mutableStateOf(null) }
-    var userSearchJob: kotlinx.coroutines.Job? by remember { mutableStateOf(null) }
-
-    fun runSearch() {
-        val q = query.trim()
+    fun runSearch(overrideQuery: String? = null) {
+        val q = (overrideQuery ?: query).trim()
         if (q.isEmpty()) return
-        searchJob?.cancel()
-        userSearchJob?.cancel()
-        searchMode = true
-        searchResults = emptyList()
-        ghostSuggestions = emptyList()
-        ghostIndex = 0
-        // Параллельно ищем людей.
-        userResults = emptyList()
-        userSearchJob = scope.launch { userResults = runCatching { onSearchUsers(q) }.getOrDefault(emptyList()) }
-        searchJob = scope.launch {
-            listTitle = "Результаты: $q"
-            searchLoading = true
-            searchError = null
-            // Потоковая выдача: YouTube прилетает первым, SoundCloud дописывается позже.
-            onSearch(q)
-                .catch { searchError = it.message }
-                .collect { partial ->
-                    searchResults = partial.distinctBy { it.url }
-                }
-            // Префетчим первые треки только один раз после завершения сбора выдачи,
-            // чтобы не забивать сокеты и сеть во время поиска и отрисовки списка.
-            searchResults.filter { it.kind == ItemKind.TRACK }.take(2).forEach { onPrefetch(it.url) }
-            searchLoading = false
-        }
+        listTitle = "Результаты: $q"
+        searchVm.runSearch(
+            overrideQuery = overrideQuery,
+            onSearch = onSearch,
+            onSearchUsers = onSearchUsers,
+            onPrefetch = onPrefetch,
+        )
     }
 
     // Фоновый prefetch следующих треков (очередь с одним воркером в Extractor).
@@ -810,7 +770,6 @@ fun PlayerScreen(
         com.melo.music.playback.PlaybackService.setQueue(list, index)
         trackStartTime = android.os.SystemClock.elapsedRealtime()
         HistoryManager.add(item)
-        history = HistoryManager.getAll()
         // Останавливаем прежний трек сразу, чтобы не звучал старый под новым UI
         // пока резолвится новый (особенно при смене источника, напр. Bandcamp).
         playerProvider()?.pause()
@@ -1002,7 +961,6 @@ fun PlayerScreen(
             com.melo.music.playback.PlaybackService.setQueue(playingList, idx)
             trackStartTime = android.os.SystemClock.elapsedRealtime()
             HistoryManager.add(item)
-            history = HistoryManager.getAll()
             pushNextResolved(idx)
         }
     }
@@ -1016,6 +974,28 @@ fun PlayerScreen(
         com.melo.music.playback.PlaybackService.onCrossfadeAdvance = { idx ->
             crossfadeAdvanceRef.value?.invoke(idx)
         }
+        com.melo.music.playback.PlaybackService.onPlaybackFailed = {
+            // При ошибке источника (например, протух HLS-манифест / токен) форсированно перезапрашиваем свежий поток
+            val cur = nowPlaying
+            val idx = playingIndex
+            if (cur != null && idx in playingList.indices) {
+                com.melo.music.util.FileLog.i("MeloTrack", "Re-resolving stalled/expired track [idx=$idx]: ${cur.title}")
+                com.melo.music.extractor.Extractor.invalidate(cur.url)
+                val query = listOfNotNull(cur.title, cur.uploader).joinToString(" ").takeIf { it.isNotBlank() }
+                scope.launch {
+                    val resolved = runCatching { onResolveAudioUrl(cur.url, query, cur.title, cur.uploader) }.getOrNull()
+                    if (resolved != null && playingIndex == idx) {
+                        val thumb = resolved.thumbnailUrl?.takeIf { t -> t.isNotBlank() } ?: cur.thumbnailUrl
+                        val cleanArtist = resolved.artist?.takeIf { it.isNotBlank() } ?: cur.uploader
+                        val cleanTitle = resolved.title.ifBlank { cur.title }
+                        val fixedTrack = resolved.copy(title = cleanTitle, artist = cleanArtist, thumbnailUrl = thumb)
+                        onPlayResolved(fixedTrack)
+                    } else if (resolved == null) {
+                        playNext()
+                    }
+                }
+            }
+        }
         onDispose {
             // Сохраняем колбэки в сервисе активными для фонового воспроизведения и управления с гарнитуры
         }
@@ -1028,15 +1008,7 @@ fun PlayerScreen(
             artistOpen != null -> artistOpen = null
             selectedTab == MeloTab.Map -> selectedTab = previousTab
             searchMode -> {
-                searchJob?.cancel()
-                userSearchJob?.cancel()
-                searchMode = false
-                query = ""
-                searchResults = emptyList()
-                searchLoading = false
-                searchError = null
-                ghostSuggestions = emptyList()
-                ghostIndex = 0
+                searchVm.clearSearch()
             }
         }
     }
@@ -1221,7 +1193,7 @@ fun PlayerScreen(
                             resolvingUrl = resolvingUrl,
                             onPlay = { list, index -> playAt(list, index) },
                             onTrackLongClick = { activeSheet = ActivePlayerSheet.ContextMenu(it) },
-                            onMood = { seed -> query = seed; runSearch() },
+                            onMood = { seed -> runSearch(seed) },
                             onOpenAccount = { selectedTab = MeloTab.Account },
                             onPrefetch = onPrefetch,
                             seaLoading = seaLoading,
@@ -1229,7 +1201,9 @@ fun PlayerScreen(
                             seaIsPlaying = seaActive && isPlaying,
                             seaTitle = if (seaActive) nowPlaying?.title else null,
                             seaArtist = if (seaActive) nowPlaying?.uploader else null,
-                            seaIsLiked = run { likedVersion; if (seaActive) nowPlaying?.let { isLiked(it) } ?: false else false },
+                            seaIsLiked = remember(favoritesList, seaActive, nowPlaying?.url) {
+                                if (seaActive) nowPlaying?.let { isLiked(it) } ?: false else false
+                            },
                             onSeaPlayPause = {
                                 if (seaActive) onTogglePlayPause() else startSea(null)
                             },
@@ -1247,26 +1221,11 @@ fun PlayerScreen(
                     // Поиск плавает над лентой (лента скроллится под ним).
                     SearchBar(
                         query = query,
-                        onQueryChange = { query = it },
-                        onSearch = ::runSearch,
-                        onClear = {
-                            searchJob?.cancel()
-                            userSearchJob?.cancel()
-                            query = ""
-                            searchMode = false
-                            searchResults = emptyList()
-                            searchLoading = false
-                            searchError = null
-                            ghostSuggestions = emptyList()
-                            ghostIndex = 0
-                        },
-                        ghostSuggestion = ghostSuggestions.getOrNull(ghostIndex) ?: "",
-                        onGhostAccept = { accepted ->
-                            query = accepted
-                            ghostSuggestions = emptyList()
-                            ghostIndex = 0
-                            runSearch()
-                        },
+                        onQueryChange = { searchVm.onQueryChange(it, onGetSuggestions) },
+                        onSearch = { runSearch() },
+                        onClear = { searchVm.clearSearch() },
+                        ghostSuggestion = ghostSuggestion,
+                        onGhostAccept = { accepted -> runSearch(accepted) },
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .then(if (isLandscape) Modifier.widthIn(max = 560.dp).padding(top = 4.dp) else Modifier.fillMaxWidth()),
@@ -1274,9 +1233,9 @@ fun PlayerScreen(
                 }
 
                 MeloTab.Favorite -> {
-                    val likedList = remember(likedVersion) { getLiked() }
+                    val likedList = favoritesList
                     // Прогреваем первые треки → первый тап мгновенный даже после перезапуска.
-                    LaunchedEffect(likedVersion) {
+                    LaunchedEffect(favoritesList) {
                         likedList.take(3).forEach { onPrefetch(it.url) }
                     }
                     if (likedList.isEmpty()) {
@@ -1332,8 +1291,8 @@ fun PlayerScreen(
                     onOpenSettings = { homeSettings = true },
                     onOpenImport = { activeSheet = ActivePlayerSheet.Import },
                     onOpenLogin = { authDismissible = true; authVisible = true },
-                    refreshKey = libraryVersion,
                     onOpenArtist = { artistOpen = it },
+                    onPlay = { tracks, index -> playAt(tracks, index) },
                     bottomInset = playerInset,
                 )
             }
@@ -1377,8 +1336,7 @@ fun PlayerScreen(
                           copyrightBlockedTrack = null
                           val q = listOfNotNull(track.title, track.uploader).joinToString(" ").trim()
                           if (q.isNotBlank()) {
-                              query = q
-                              runSearch()
+                              runSearch(q)
                           }
                       },
                       onDismiss = {
@@ -1459,8 +1417,8 @@ fun PlayerScreen(
         ) {
             val item = current ?: nowPlaying
             if (item != null) {
-                // Привязка к likedVersion → сердечко обновляется после toggle.
-                val itemLiked = remember(likedVersion, item.url) { isLiked(item) }
+                // Привязка к favoritesList → сердечко обновляется автоматически после toggle.
+                val itemLiked = remember(favoritesList, item.url) { isLiked(item) }
                 FullPlayer(
                     item = item,
                     isPlaying = isPlaying,
@@ -1517,8 +1475,7 @@ fun PlayerScreen(
                         playerExpanded = false
                         val q = listOfNotNull(item.title, item.uploader).joinToString(" ").trim()
                         if (q.isNotBlank()) {
-                            query = q
-                            runSearch()
+                            runSearch(q)
                         }
                     },
                     onDismissCopyright = {
@@ -1602,7 +1559,6 @@ fun PlayerScreen(
             variant = variant,
             onFavorite = {
                 FavoritesManager.toggle(variant)
-                likedVersion++
                 activeSheet = null
             },
             onAddToPlaylist = { playlist ->
@@ -1690,7 +1646,6 @@ fun PlayerScreen(
                 // Автоматически запускаем синк в фоне
                 scope.launch {
                     com.melo.music.sync.YouTubeSyncManager.syncLibrary(context)
-                    libraryVersion++
                 }
             }
         )
@@ -1703,7 +1658,7 @@ fun PlayerScreen(
     ) {
         ImportScreen(
             onBack = { activeSheet = null },
-            onImported = { libraryVersion++ },
+            onImported = {},
         )
     }
 

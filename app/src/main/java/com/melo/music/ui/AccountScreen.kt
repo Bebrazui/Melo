@@ -175,6 +175,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -247,6 +248,7 @@ import com.melo.music.playlists.PlaylistManager
 import com.melo.music.ui.theme.Motion
 import com.melo.music.ui.theme.ShapeCache
 import com.melo.music.ui.theme.pressScale
+import com.melo.music.ui.theme.m3ePress
 import com.melo.music.ui.theme.carouselCenterItemEffect
 import com.melo.music.ui.theme.carouselCenterGridItemEffect
 import com.melo.music.ui.theme.verticalScrollEdgeItemEffect
@@ -283,20 +285,22 @@ internal fun AccountTab(
     onOpenSettings: () -> Unit,
     onOpenImport: () -> Unit,
     onOpenLogin: () -> Unit,
-    refreshKey: Int,
     onOpenArtist: (TrackItem) -> Unit = {},
+    onPlay: (List<TrackItem>, Int) -> Unit = { _, _ -> },
     bottomInset: androidx.compose.ui.unit.Dp = 0.dp,
 ) {
     val accountScope = rememberCoroutineScope()
     val cs = MaterialTheme.colorScheme
-    var playlists by remember(refreshKey) { mutableStateOf(PlaylistManager.getAll().toList()) }
+    val playlists by PlaylistManager.playlistsFlow.collectAsState()
     var showCreate by remember { mutableStateOf(false) }
+    var showYearReview by remember { mutableStateOf(false) }
     var deleteTarget by remember { mutableStateOf<Playlist?>(null) }
     var menuTarget by remember { mutableStateOf<Playlist?>(null) }
     val isDark = cs.background.luminance() < 0.5f
     val cardBg = cs.surfaceContainer
     val cardBorder: BorderStroke? = null
 
+    Box(modifier = Modifier.fillMaxSize()) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -340,6 +344,7 @@ internal fun AccountTab(
                         shape = CircleShape,
                         color = cs.surfaceContainerHigh,
                         modifier = Modifier
+                            .m3ePress(pressedScale = 0.92f, defaultRadius = 18.dp, pressedRadius = 10.dp)
                             .clip(CircleShape)
                             .clickable { accountScope.launch { com.melo.music.auth.AuthManager.logout() } },
                     ) {
@@ -356,6 +361,7 @@ internal fun AccountTab(
                         shape = CircleShape,
                         color = cs.primaryContainer,
                         modifier = Modifier
+                            .m3ePress(pressedScale = 0.92f, defaultRadius = 18.dp, pressedRadius = 10.dp)
                             .clip(CircleShape)
                             .clickable(onClick = onOpenLogin),
                     ) {
@@ -445,7 +451,10 @@ internal fun AccountTab(
                             containerColor = cs.primary,
                             contentColor = cs.onPrimary,
                         ),
-                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .m3ePress(pressedScale = 0.94f, defaultRadius = 24.dp, pressedRadius = 12.dp),
                     ) {
                         Icon(Icons.Rounded.AccountCircle, contentDescription = null, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
@@ -456,9 +465,9 @@ internal fun AccountTab(
         }
 
         // Bento-сетка быстрой статистики (Любимое + Подписки + Плейлисты)
-        val favCount = remember(refreshKey) { com.melo.music.favorites.FavoritesManager.getAll().size }
-        val subVersion = com.melo.music.artists.ArtistSubscriptionManager.version
-        val subscriptions = remember(refreshKey, subVersion) { com.melo.music.artists.ArtistSubscriptionManager.getAll() }
+        val favoritesList by com.melo.music.favorites.FavoritesManager.favoritesFlow.collectAsState()
+        val favCount = favoritesList.size
+        val subscriptions by com.melo.music.artists.ArtistSubscriptionManager.subscriptionsFlow.collectAsState()
 
         Row(
             modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
@@ -579,6 +588,58 @@ internal fun AccountTab(
             }
         }
 
+        // Карточка «Итоги года»
+        val currentYear = remember { com.melo.music.history.HistoryManager.currentYear() }
+        Surface(
+            shape = RoundedCornerShape(22.dp),
+            color = cs.primaryContainer,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 16.dp)
+                .clip(RoundedCornerShape(22.dp))
+                .clickable { showYearReview = true },
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = cs.surface.copy(alpha = 0.25f),
+                    modifier = Modifier.size(40.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Rounded.GraphicEq,
+                            contentDescription = null,
+                            tint = cs.onPrimaryContainer,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+                Spacer(Modifier.width(14.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Итоги $currentYear года",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = cs.onPrimaryContainer,
+                    )
+                    Text(
+                        text = "Хронометраж прослушиваний, ротация артистов и профиль вкуса",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = cs.onPrimaryContainer.copy(alpha = 0.8f),
+                        maxLines = 1,
+                    )
+                }
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = cs.onPrimaryContainer,
+                )
+            }
+        }
+
         if (subscriptions.isNotEmpty()) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 12.dp),
@@ -687,6 +748,7 @@ internal fun AccountTab(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 14.dp)
+                    .m3ePress(pressedScale = 0.94f, defaultRadius = 24.dp, pressedRadius = 14.dp)
                     .clip(RoundedCornerShape(24.dp))
                     .clickable {
                         if (isSyncingLib) return@clickable
@@ -697,7 +759,6 @@ internal fun AccountTab(
                                 syncMsg = it
                             }
                             isSyncingLib = false
-                            playlists = PlaylistManager.getAll().toList()
                             syncMsg = if (res.error != null) res.error else "Синхронизировано: ${res.likedCount} лайков, ${res.playlistsCount} плейлистов"
                         }
                     },
@@ -853,6 +914,26 @@ internal fun AccountTab(
         Spacer(Modifier.height(24.dp))
     }
 
+    androidx.compose.animation.AnimatedVisibility(
+        visible = showYearReview,
+        enter = androidx.compose.animation.slideInHorizontally(
+            animationSpec = androidx.compose.animation.core.tween(com.melo.music.ui.theme.Motion.TRANSITION_MS),
+            initialOffsetX = { it },
+        ) + androidx.compose.animation.fadeIn(),
+        exit = androidx.compose.animation.slideOutHorizontally(
+            animationSpec = androidx.compose.animation.core.tween(260),
+            targetOffsetX = { it },
+        ) + androidx.compose.animation.fadeOut(),
+    ) {
+        YearReviewScreen(
+            onPlay = onPlay,
+            onOpenArtist = onOpenArtist,
+            onClose = { showYearReview = false },
+            bottomInset = bottomInset,
+        )
+    }
+    }
+
     if (showCreate) {
         var name by remember { mutableStateOf("") }
         MeloDialog(onDismiss = { showCreate = false }) {
@@ -881,7 +962,6 @@ internal fun AccountTab(
                     onClick = {
                         if (name.isNotBlank()) {
                             PlaylistManager.create(name)
-                            playlists = PlaylistManager.getAll().toList()
                         }
                         showCreate = false
                     },
@@ -901,7 +981,6 @@ internal fun AccountTab(
                     .clip(RoundedCornerShape(14.dp))
                     .clickable {
                         PlaylistManager.setPublic(target.id, !target.isPublic)
-                        playlists = PlaylistManager.getAll().toList()
                         menuTarget = null
                     }
                     .padding(vertical = 12.dp),
@@ -960,7 +1039,6 @@ internal fun AccountTab(
                 Button(
                     onClick = {
                         PlaylistManager.delete(target.id)
-                        playlists = PlaylistManager.getAll().toList()
                         deleteTarget = null
                     },
                     colors = androidx.compose.material3.ButtonDefaults.buttonColors(

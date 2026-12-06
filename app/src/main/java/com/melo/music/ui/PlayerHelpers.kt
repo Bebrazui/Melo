@@ -578,10 +578,11 @@ internal fun CopyrightBlockedBanner(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val cs = MaterialTheme.colorScheme
     Surface(
         shape = RoundedCornerShape(20.dp),
-        color = Color(0xF0201212),
-        border = BorderStroke(1.dp, Color(0xFFFF5252).copy(alpha = 0.5f)),
+        color = cs.errorContainer,
+        border = BorderStroke(1.dp, cs.error.copy(alpha = 0.5f)),
         shadowElevation = 8.dp,
         modifier = modifier.fillMaxWidth(),
     ) {
@@ -594,13 +595,13 @@ internal fun CopyrightBlockedBanner(
                 modifier = Modifier
                     .size(36.dp)
                     .clip(CircleShape)
-                    .background(Color(0x33FF5252)),
+                    .background(cs.error.copy(alpha = 0.16f)),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Warning,
                     contentDescription = null,
-                    tint = Color(0xFFFF5252),
+                    tint = cs.error,
                     modifier = Modifier.size(20.dp),
                 )
             }
@@ -608,7 +609,7 @@ internal fun CopyrightBlockedBanner(
                 Text(
                     text = "Удалено правообладателем",
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, fontSize = 14.sp),
-                    color = Color.White,
+                    color = cs.onErrorContainer,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -616,7 +617,7 @@ internal fun CopyrightBlockedBanner(
                 Text(
                     text = track.title,
                     style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                    color = Color.White.copy(alpha = 0.7f),
+                    color = cs.onErrorContainer.copy(alpha = 0.78f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -624,8 +625,8 @@ internal fun CopyrightBlockedBanner(
             Button(
                 onClick = onFindSimilar,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFFE53935),
-                    contentColor = Color.White,
+                    containerColor = cs.error,
+                    contentColor = cs.onError,
                 ),
                 shape = RoundedCornerShape(12.dp),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),

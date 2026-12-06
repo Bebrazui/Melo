@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -271,7 +272,7 @@ fun BottomPlayer(
             // Таймлайн
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth().height(22.dp),
+                modifier = Modifier.fillMaxWidth().height(30.dp),
             ) {
                 val effectiveDurMs = if (durMs > 0L) durMs else ((track?.durationSeconds ?: 0L) * 1000L)
                 val progressFraction = pendingSeekFraction ?: if (effectiveDurMs > 0) (posMs.toFloat() / effectiveDurMs.toFloat()).coerceIn(0f, 1f) else 0f
@@ -283,7 +284,7 @@ fun BottomPlayer(
                     modifier = Modifier.width(42.dp),
                 )
 
-                SleekSlider(
+                WavySlider(
                     value = progressFraction.coerceIn(0f, 1f),
                     onValueChange = {
                         pendingSeekFraction = it
@@ -298,8 +299,9 @@ fun BottomPlayer(
                             pendingSeekFraction = null
                         }
                     },
+                    isPlaying = isPlaying,
                     activeColor = Color.White,
-                    inactiveColor = Color.White.copy(alpha = 0.2f),
+                    inactiveColor = Color.White.copy(alpha = 0.22f),
                     thumbColor = Color.White,
                     modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
                 )
@@ -340,7 +342,7 @@ fun BottomPlayer(
             ) {
                 Box(
                     contentAlignment = Alignment.Center,
-                    modifier = Modifier.padding(horizontal = 12.dp),
+                    modifier = Modifier.fillMaxHeight().padding(horizontal = 12.dp),
                 ) {
                     Text(
                         text = speedLabel,
@@ -349,6 +351,7 @@ fun BottomPlayer(
                         color = if (speed != 1.0f) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.85f),
                         maxLines = 1,
                         softWrap = false,
+                        lineHeight = 12.sp,
                     )
                 }
             }

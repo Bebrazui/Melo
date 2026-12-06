@@ -152,11 +152,29 @@ class MeloDspAudioProcessor : BaseAudioProcessor() {
     private var reverbHpStoreL = 0f
     private var reverbHpStoreR = 0f
 
-    // ── Фильтры 3D Spatial Audio ──
+    // ── Фильтры 3D Spatial Audio (4-Band Separation + bs2b + Early Reflections) ──
     private var sideHpStore = 0f
-    private var crossLpStoreL = 0f
-    private var crossLpStoreR = 0f
-    private var sideAirStore = 0f
+    private var sideMidCrossStore = 0f
+    private var sideHighCrossStore = 0f
+    private var bs2bLoL = 0f
+    private var bs2bLoR = 0f
+    private var bs2bHiL = 0f
+    private var bs2bHiR = 0f
+    private var bs2bPrevL = 0f
+    private var bs2bPrevR = 0f
+    private var erHpL = 0f
+    private var erHpR = 0f
+    private var erLpL = 0f
+    private var erLpR = 0f
+    private val spatialBand3BufL = FloatArray(256)
+    private val spatialBand3BufR = FloatArray(256)
+    private val spatialBand4BufL = FloatArray(256)
+    private val spatialBand4BufR = FloatArray(256)
+    private var spatialBandWriteIdx = 0
+    private val spatialChestBass = BiquadPeakFilter()
+    private val spatialFrontPresence = BiquadPeakFilter()
+    private var spatialLastStrength = -1f
+    private var spatialLastSr = -1
 
     // ── Детектор энергии баса (RMS 20-120 Гц) ──
     private var bassLpStore = 0f
@@ -168,7 +186,11 @@ class MeloDspAudioProcessor : BaseAudioProcessor() {
         if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT || inputAudioFormat.channelCount != 2) {
             return AudioProcessor.AudioFormat.NOT_SET
         }
-        sampleRate = inputAudioFormat.sampleRate.coerceAtLeast(8000)
+        val newSr = inputAudioFormat.sampleRate.coerceAtLeast(8000)
+        if (newSr != sampleRate) {
+            sampleRate = newSr
+            onFlush()
+        }
         initEqFilters(sampleRate)
         initCrystalFilters(sampleRate)
         initBassBoostFilters(sampleRate)
@@ -256,12 +278,43 @@ class MeloDspAudioProcessor : BaseAudioProcessor() {
         comb3.feedback = reverbFeedback; comb3.damp = reverbDamp
         comb4.feedback = reverbFeedback; comb4.damp = reverbDamp
 
-        val spatialWidth = 1.0f + spatialStrength * 0.95f
-        val delaySamples = (spatialStrength * (sampleRate * 0.00065f)).toInt().coerceIn(0, delayBufferLeft.size - 1)
+        val sStrength = spatialStrength.coerceIn(0f, 1f)
+        if (isSpatial && (spatialLastStrength != sStrength || spatialLastSr != sampleRate)) {
+            spatialLastStrength = sStrength
+            spatialLastSr = sampleRate
+            val srF = sampleRate.toFloat()
+            spatialChestBass.set(70f.coerceAtMost(srF * 0.2f), 0.85f, sStrength * 4.5f, srF)
+            spatialFrontPresence.set(2900f.coerceAtMost(srF * 0.4f), 1.1f, sStrength * 1.6f, srF)
+        }
 
-        val bassCrossoverAlpha = 2.0f * Math.PI.toFloat() * 140f / sampleRate.toFloat()
-        val airAlpha = 2.0f * Math.PI.toFloat() * 8500f / sampleRate.toFloat()
-        val headShadowAlpha = 2.0f * Math.PI.toFloat() * 1800f / sampleRate.toFloat()
+        // Лёгкий синфазный bs2b crossfeed (Fc = 650 Гц) — выносит вокал и центр вперёд
+        val bs2bX = kotlin.math.exp((-2.0 * Math.PI * 650.0 / sampleRate).toFloat())
+        val bs2bGLo = 0.16f * sStrength
+        val bs2bGHi = 0.10f * sStrength
+        val bs2bA0Lo = bs2bGLo * (1f - bs2bX)
+        val bs2bA0Hi = 1f - bs2bGHi * (1f - bs2bX)
+        val bs2bA1Hi = -bs2bX
+        val bs2bNorm = 1f / (1f - bs2bGHi + bs2bGLo)
+
+        // Задержки по частотным полосам (разделение инструментов по углам и глубине)
+        val b3DelayL = (sampleRate * 0.00042f * sStrength).toInt().coerceIn(0, 250)
+        val b3DelayR = (sampleRate * 0.00088f * sStrength).toInt().coerceIn(0, 250)
+        val b4DelayL = (sampleRate * 0.00135f * sStrength).toInt().coerceIn(0, 250)
+        val b4DelayR = (sampleRate * 0.00215f * sStrength).toInt().coerceIn(0, 250)
+        val b3Width = 1.0f + sStrength * 0.65f
+        val b4Width = 1.0f + sStrength * 1.25f
+
+        val tap1LSamples = (sampleRate * 0.0063f).toInt().coerceIn(1, delayBufferLeft.size - 1)
+        val tap1RSamples = (sampleRate * 0.0097f).toInt().coerceIn(1, delayBufferLeft.size - 1)
+        val tap2LSamples = (sampleRate * 0.0141f).toInt().coerceIn(1, delayBufferLeft.size - 1)
+        val tap2RSamples = (sampleRate * 0.0193f).toInt().coerceIn(1, delayBufferLeft.size - 1)
+
+        val bassCrossoverAlpha = (2.0f * Math.PI.toFloat() * 125f / sampleRate.toFloat()).coerceIn(0f, 1f)
+        val midCrossAlpha = (2.0f * Math.PI.toFloat() * 1400f / sampleRate.toFloat()).coerceIn(0f, 1f)
+        val highCrossAlpha = (2.0f * Math.PI.toFloat() * 5200f / sampleRate.toFloat()).coerceIn(0f, 1f)
+        val erHpAlpha = (2.0f * Math.PI.toFloat() * 280f / sampleRate.toFloat()).coerceIn(0f, 1f)
+        val erLpAlpha = (2.0f * Math.PI.toFloat() * 6500f / sampleRate.toFloat()).coerceIn(0f, 1f)
+        val spatialGainComp = 1.0f - sStrength * 0.22f
         val hpAlpha = 2.0f * Math.PI.toFloat() * 320f / sampleRate.toFloat()
 
         while (inputBuffer.remaining() >= 4) {
@@ -310,36 +363,74 @@ class MeloDspAudioProcessor : BaseAudioProcessor() {
                 )
             }
 
-            // 2. 3D Spatial Audio (HRTF Head-Shadowing + Mono-Bass + Air Shimmer)
-            if (isSpatial) {
-                val mid = (left + right) * 0.5f
+            // 2. 3D Spatial Audio (4-Band Instrument Separation + Chest Bass + bs2b + Early Reflections + Gain Match)
+            if (isSpatial && sStrength > 0.005f) {
+                val rawMid = (left + right) * 0.5f
                 val rawSide = (left - right) * 0.5f
 
-                // 2a. Mono-Bass: частоты ниже 140 Гц не размываются в стерео, удар бочки остаётся центрированным и мощным
+                // 2a. Делим стерео-разницу на 4 полосы:
+                // - < 125 Гц: бас (стягиваем в моно-центр)
+                // - 125 Гц – 1.4 кГц: вокал и рабочий барабан (оставляем спереди)
+                // - 1.4 – 5.2 кГц: гитары, клавиши, синты (разносим по бокам с микрозадержкой 0.4–0.9 мс)
+                // - > 5.2 кГц: тарелки, перкуссия, воздух (выносим широко и высоко 1.35–2.15 мс)
                 sideHpStore += (rawSide - sideHpStore) * bassCrossoverAlpha
-                val sideHigh = rawSide - sideHpStore
-                val sideBass = sideHpStore
+                sideMidCrossStore += (rawSide - sideMidCrossStore) * midCrossAlpha
+                sideHighCrossStore += (rawSide - sideHighCrossStore) * highCrossAlpha
 
-                // 2b. Air Shimmer: лёгкий подъём ультра-высоких частот (>8.5 кГц) для ощущения простора
-                sideAirStore += (sideHigh - sideAirStore) * airAlpha
-                val sideAir = sideHigh - sideAirStore
+                val sideBass = sideHpStore * (1.0f - sStrength * 0.95f)
+                val sideCore = sideMidCrossStore - sideHpStore
+                val sideMidHigh = (sideHighCrossStore - sideMidCrossStore) * b3Width
+                val sideAir = (rawSide - sideHighCrossStore) * b4Width
 
-                val widenedSide = sideBass + sideHigh * spatialWidth + sideAir * (spatialStrength * 0.28f)
+                // Разные задержки для L/R полос гитар/синтов (band 3) и перкуссии/верхов (band 4)
+                val wIdx = spatialBandWriteIdx
+                spatialBand3BufL[wIdx] = sideMidHigh
+                spatialBand3BufR[wIdx] = -sideMidHigh
+                spatialBand4BufL[wIdx] = sideAir
+                spatialBand4BufR[wIdx] = -sideAir
 
-                // 2c. Бинауральная задержка + HRTF фильтр поглощения черепом (Head Shadowing)
-                delayBufferLeft[delayWriteIndex] = left
-                delayBufferRight[delayWriteIndex] = right
-                val readIndex = (delayWriteIndex - delaySamples + delayBufferLeft.size) % delayBufferLeft.size
-                val delayedL = delayBufferLeft[readIndex]
-                val delayedR = delayBufferRight[readIndex]
-                delayWriteIndex = (delayWriteIndex + 1) % delayBufferLeft.size
+                val b3L = spatialBand3BufL[(wIdx - b3DelayL) and 255]
+                val b3R = spatialBand3BufR[(wIdx - b3DelayR) and 255]
+                val b4L = spatialBand4BufL[(wIdx - b4DelayL) and 255]
+                val b4R = spatialBand4BufR[(wIdx - b4DelayR) and 255]
+                spatialBandWriteIdx = (wIdx + 1) and 255
 
-                crossLpStoreL += (delayedR - crossLpStoreL) * headShadowAlpha
-                crossLpStoreR += (delayedL - crossLpStoreR) * headShadowAlpha
+                val anchoredMid = spatialFrontPresence.process(spatialChestBass.process(rawMid))
+                val msL = anchoredMid + sideBass + sideCore + b3L + b4L
+                val msR = anchoredMid - sideBass - sideCore + b3R + b4R
 
-                val crossfeedGain = spatialStrength * 0.30f
-                left = mid + widenedSide + crossLpStoreL * crossfeedGain
-                right = mid - widenedSide - crossLpStoreR * crossfeedGain
+                // 2b. Синфазный bs2b crossfeed (Fc=650 Гц): выносит вокал и центр вперёд перед тобой
+                bs2bLoL = bs2bA0Lo * msL + bs2bX * bs2bLoL
+                bs2bLoR = bs2bA0Lo * msR + bs2bX * bs2bLoR
+                bs2bHiL = bs2bA0Hi * msL + bs2bA1Hi * bs2bPrevL + bs2bX * bs2bHiL
+                bs2bHiR = bs2bA0Hi * msR + bs2bA1Hi * bs2bPrevR + bs2bX * bs2bHiR
+                bs2bPrevL = msL
+                bs2bPrevR = msR
+
+                val bsL = (bs2bHiL + bs2bLoR) * bs2bNorm
+                val bsR = (bs2bHiR + bs2bLoL) * bs2bNorm
+
+                // 2c. Асимметричные ранние отражения комнаты (6.3–19.3 мс)
+                delayBufferLeft[delayWriteIndex] = bsL
+                delayBufferRight[delayWriteIndex] = bsR
+                val bufLen = delayBufferLeft.size
+                val rTap1L = delayBufferLeft[(delayWriteIndex - tap1LSamples + bufLen) % bufLen]
+                val rTap1R = delayBufferRight[(delayWriteIndex - tap1RSamples + bufLen) % bufLen]
+                val rTap2L = delayBufferRight[(delayWriteIndex - tap2LSamples + bufLen) % bufLen]
+                val rTap2R = delayBufferLeft[(delayWriteIndex - tap2RSamples + bufLen) % bufLen]
+                delayWriteIndex = (delayWriteIndex + 1) % bufLen
+
+                val rawErL = rTap1L * 0.55f + rTap2L * 0.45f
+                val rawErR = rTap1R * 0.55f + rTap2R * 0.45f
+
+                erHpL += (rawErL - erHpL) * erHpAlpha
+                erHpR += (rawErR - erHpR) * erHpAlpha
+                erLpL += ((rawErL - erHpL) - erLpL) * erLpAlpha
+                erLpR += ((rawErR - erHpR) - erLpR) * erLpAlpha
+
+                val erMix = sStrength * 0.32f
+                left = (bsL + erLpL * erMix) * spatialGainComp
+                right = (bsR + erLpR * erMix) * spatialGainComp
             }
 
             // 3. Реверберация (Schroeder / Freeverb Matrix с High-Pass фильтром)
@@ -412,39 +503,45 @@ class MeloDspAudioProcessor : BaseAudioProcessor() {
                 left = midSignal + sideSignal * (1.0f + spaceExpansion) + ambientAir
                 right = midSignal - sideSignal * (1.0f + spaceExpansion) - ambientAir
 
-                // 4c. Глубокий бархатный саб-бас (30-62 Гц) с защитой динамиков от пердежа
+                // 4c. Melo PureAcoustic Deep Bass: психоакустический саб-бас и генератор плотных субгармоник
                 val subL = crystalSubBassLpL.process(left)
                 val subR = crystalSubBassLpR.process(right)
 
                 val subMono = (subL + subR) * 0.5f
                 val subPeak = abs(subMono)
 
-                // Детектор энергии НЧ: если в треке УЖЕ мощный 808-бас, не наваливаем сверху перегруз!
+                // Детектор энергии НЧ: если в треке УЖЕ мощный 808-бас, плавно сдерживаем перегруз
                 if (subPeak > crystalSubEnergyEnv) {
                     crystalSubEnergyEnv += (subPeak - crystalSubEnergyEnv) * 0.008f
                 } else {
                     crystalSubEnergyEnv += (subPeak - crystalSubEnergyEnv) * 0.0005f
                 }
 
-                // Защита от перегруза: если бас уже долбит выше 8500, плавно снижаем гейн саб-баса
+                // Защита от перегруза: если бас долбит выше 8500, адаптивно прижимаем гейн
                 val bassTamer = if (crystalSubEnergyEnv > 8500f) {
                     (8500f / crystalSubEnergyEnv).coerceIn(0.18f, 1.0f)
                 } else {
                     1.0f
                 }
 
-                // Психоакустическое обогащение глубины фундаментального баса:
-                // Объём звука (crystalSpace) также раскрывает бархатную глубину и плотность саб-баса,
-                // делая его массивным, объёмным и кинематографичным, но без гула и грязи
-                val normSub = subMono / 8500f
-                val deepDensity = tanh(normSub) * 8500f
-                val spaceBassBonus = 1.0f + crystalSpace * 0.45f
-                val effectiveBassGain = crystalIntensity * 0.82f * bassTamer * spaceBassBonus
+                // Психоакустическое обогащение глубины (MaxxBass-эффект):
+                // 1) Нормализуем саб-басовую волну (30-75 Гц)
+                val normSub = subMono / 8000f
+                // 2) Несимметричный овердрайв рождает чётную (2-ю) гармонику: мозг слышит глубокий тон даже на компактных динамиках
+                val h2 = (normSub * normSub) * kotlin.math.sign(normSub)
+                // 3) Мягкое кубическое сжатие рождает нечётную (3-ю) гармонику для тёплой плотности и артикуляции
+                val h3 = normSub - 0.28f * (normSub * normSub * normSub)
+                // 4) Глубокий аналоговый фундамент
+                val deepDensity = tanh(h3) * 8000f
+                val harmonicBody = (h2 * 0.40f) * 8000f
 
-                val rawBassPunch = (subMono * 0.45f + deepDensity * 0.55f) * effectiveBassGain
+                val spaceBassBonus = 1.0f + crystalSpace * 0.50f
+                val effectiveBassGain = crystalIntensity * 0.95f * bassTamer * spaceBassBonus
 
-                // Мягкий лимитер добавки баса: физически не может превысить 5200 пиков -> ноль пердежа
-                val bassPunch = rawBassPunch / (1.0f + abs(rawBassPunch) / 5200f)
+                val rawBassPunch = (subMono * 0.35f + deepDensity * 0.45f + harmonicBody * 0.30f) * effectiveBassGain
+
+                // Мягкий лимитер саб-тракта: удерживает пики в комфортном диапазоне без клиппинга
+                val bassPunch = rawBassPunch / (1.0f + abs(rawBassPunch) / 6000f)
                 left += bassPunch
                 right += bassPunch
             }
@@ -630,9 +727,26 @@ class MeloDspAudioProcessor : BaseAudioProcessor() {
         reverbHpStoreL = 0f
         reverbHpStoreR = 0f
         sideHpStore = 0f
-        crossLpStoreL = 0f
-        crossLpStoreR = 0f
-        sideAirStore = 0f
+        sideMidCrossStore = 0f
+        sideHighCrossStore = 0f
+        spatialBand3BufL.fill(0f)
+        spatialBand3BufR.fill(0f)
+        spatialBand4BufL.fill(0f)
+        spatialBand4BufR.fill(0f)
+        spatialBandWriteIdx = 0
+        bs2bLoL = 0f
+        bs2bLoR = 0f
+        bs2bHiL = 0f
+        bs2bHiR = 0f
+        bs2bPrevL = 0f
+        bs2bPrevR = 0f
+        erHpL = 0f
+        erHpR = 0f
+        erLpL = 0f
+        erLpR = 0f
+        spatialChestBass.reset()
+        spatialFrontPresence.reset()
+        spatialLastStrength = -1f
         comb1.reset(); comb2.reset(); comb3.reset(); comb4.reset()
         allpass1.reset(); allpass2.reset()
         crystalBandL.reset(); crystalBandR.reset()

@@ -251,6 +251,7 @@ import com.melo.music.playlists.PlaylistManager
 import com.melo.music.ui.theme.Motion
 import com.melo.music.ui.theme.ShapeCache
 import com.melo.music.ui.theme.pressScale
+import com.melo.music.ui.theme.m3ePress
 import com.melo.music.ui.theme.carouselCenterItemEffect
 import com.melo.music.ui.theme.carouselCenterGridItemEffect
 import com.melo.music.ui.theme.verticalScrollEdgeItemEffect
@@ -515,6 +516,7 @@ internal fun NowPlayingBarInner(
                 color = btnBg,
                 modifier = Modifier
                     .size(42.dp)
+                    .m3ePress(pressedScale = 0.88f, defaultRadius = 21.dp, pressedRadius = 12.dp)
                     .clip(scallopedBtn)
                     .clickable(onClick = onPrev),
             ) {
@@ -528,21 +530,13 @@ internal fun NowPlayingBarInner(
                 }
             }
 
-            // Play / Pause (чуть крупнее 50dp) с пружинной отдачей и плавной морфинг-анимацией
-            val playScale by animateFloatAsState(
-                targetValue = if (isPlaying) 1f else 0.94f,
-                animationSpec = spring(dampingRatio = 0.72f, stiffness = 420f),
-                label = "playScale",
-            )
+            // Play / Pause (чуть крупнее 50dp) с пружинной отдачей M3E
             Surface(
                 shape = scallopedBtn,
                 color = playBg,
                 modifier = Modifier
                     .size(50.dp)
-                    .graphicsLayer {
-                        scaleX = playScale
-                        scaleY = playScale
-                    }
+                    .m3ePress(pressedScale = 0.88f, defaultRadius = 25.dp, pressedRadius = 14.dp)
                     .clip(scallopedBtn)
                     .clickable(onClick = onTogglePlayPause),
             ) {
@@ -578,6 +572,7 @@ internal fun NowPlayingBarInner(
                 color = btnBg,
                 modifier = Modifier
                     .size(42.dp)
+                    .m3ePress(pressedScale = 0.88f, defaultRadius = 21.dp, pressedRadius = 12.dp)
                     .clip(scallopedBtn)
                     .clickable(onClick = onNext),
             ) {

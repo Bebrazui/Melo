@@ -247,6 +247,7 @@ import com.melo.music.playlists.PlaylistManager
 import com.melo.music.ui.theme.Motion
 import com.melo.music.ui.theme.ShapeCache
 import com.melo.music.ui.theme.pressScale
+import com.melo.music.ui.theme.m3ePress
 import com.melo.music.ui.theme.carouselCenterItemEffect
 import com.melo.music.ui.theme.carouselCenterGridItemEffect
 import com.melo.music.ui.theme.verticalScrollEdgeItemEffect
@@ -497,21 +498,33 @@ internal fun FavoritesHeader(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Button(onClick = onPlayAll) {
+                Button(
+                    onClick = onPlayAll,
+                    modifier = Modifier.m3ePress(pressedScale = 0.92f, defaultRadius = 24.dp, pressedRadius = 12.dp),
+                ) {
                     Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("Слушать")
                 }
-                FilledTonalIconButton(onClick = onShuffle) {
+                FilledTonalIconButton(
+                    onClick = onShuffle,
+                    modifier = Modifier.m3ePress(pressedScale = 0.88f, defaultRadius = 24.dp, pressedRadius = 12.dp),
+                ) {
                     Icon(Icons.Rounded.Shuffle, contentDescription = "Перемешать")
                 }
-                FilledTonalIconButton(onClick = onDownloadAll) {
+                FilledTonalIconButton(
+                    onClick = onDownloadAll,
+                    modifier = Modifier.m3ePress(pressedScale = 0.88f, defaultRadius = 24.dp, pressedRadius = 12.dp),
+                ) {
                     Icon(
                         Icons.Rounded.DownloadForOffline,
                         contentDescription = "Скачать всё",
                     )
                 }
-                FilledTonalIconButton(onClick = { pub = !pub; FavoritesManager.setPublic(pub) }) {
+                FilledTonalIconButton(
+                    onClick = { pub = !pub; FavoritesManager.setPublic(pub) },
+                    modifier = Modifier.m3ePress(pressedScale = 0.88f, defaultRadius = 24.dp, pressedRadius = 12.dp),
+                ) {
                     Icon(
                         if (pub) Icons.Rounded.Public else Icons.Rounded.Lock,
                         contentDescription = if (pub) "Открыто" else "Закрыто",

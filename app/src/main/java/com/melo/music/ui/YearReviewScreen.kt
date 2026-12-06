@@ -1,0 +1,1138 @@
+package com.melo.music.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Insights
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.toShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.melo.music.extractor.Source
+import com.melo.music.extractor.TrackItem
+import com.melo.music.stats.YearReviewSummary
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+private const val STORY_SLIDE_COUNT = 5
+private const val STORY_DURATION_MS = 6500L
+
+@Composable
+internal fun YearReviewScreen(
+    onPlay: (List<TrackItem>, Int) -> Unit,
+    onOpenArtist: (TrackItem) -> Unit,
+    onClose: () -> Unit,
+    bottomInset: androidx.compose.ui.unit.Dp = 0.dp,
+    vm: YearReviewViewModel = viewModel(),
+) {
+    BackHandler(onBack = onClose)
+    LaunchedEffect(Unit) { vm.refresh() }
+
+    val state by vm.uiState.collectAsState()
+    val cs = MaterialTheme.colorScheme
+
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = cs.background,
+    ) {
+        when (val s = state) {
+            is YearReviewUiState.Loading -> {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = cs.primary)
+                }
+            }
+            is YearReviewUiState.Ready -> {
+                val summary = s.summary
+                if (!summary.hasEnoughData) {
+                    YearReviewEmptyState(year = summary.year, onClose = onClose)
+                } else {
+                    YearReviewStories(
+                        summary = summary,
+                        onPlay = onPlay,
+                        onOpenArtist = onOpenArtist,
+                        onClose = onClose,
+                        bottomInset = bottomInset,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun YearReviewEmptyState(year: Int, onClose: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .padding(24.dp),
+    ) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            IconButton(onClick = onClose) {
+                Icon(Icons.Rounded.Close, contentDescription = "Закрыть", tint = cs.onBackground)
+            }
+        }
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(Icons.Rounded.Insights, contentDescription = null, tint = cs.onSurfaceVariant, modifier = Modifier.size(48.dp))
+                Spacer(Modifier.height(14.dp))
+                Text(
+                    text = "Пока мало данных для итогов $year",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = cs.onBackground,
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "Послушайте несколько треков или добавьте любимые в избранное",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = cs.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun YearReviewStories(
+    summary: YearReviewSummary,
+    onPlay: (List<TrackItem>, Int) -> Unit,
+    onOpenArtist: (TrackItem) -> Unit,
+    onClose: () -> Unit,
+    bottomInset: androidx.compose.ui.unit.Dp = 0.dp,
+    initialPage: Int = 0,
+    revealImmediate: Boolean = false,
+) {
+    val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { STORY_SLIDE_COUNT })
+    val scope = rememberCoroutineScope()
+    var isPaused by remember { mutableStateOf(false) }
+    val progress = remember { Animatable(0f) }
+
+    LaunchedEffect(pagerState.currentPage, isPaused, revealImmediate) {
+        if (revealImmediate) {
+            progress.snapTo(1f)
+            return@LaunchedEffect
+        }
+        if (isPaused) return@LaunchedEffect
+        progress.snapTo(0f)
+        progress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = STORY_DURATION_MS.toInt(), easing = LinearEasing),
+        )
+        if (pagerState.currentPage < STORY_SLIDE_COUNT - 1) {
+            pagerState.animateScrollToPage(pagerState.currentPage + 1)
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .pointerInput(pagerState.currentPage) {
+                detectTapGestures(
+                    onPress = {
+                        isPaused = true
+                        tryAwaitRelease()
+                        isPaused = false
+                    },
+                    onTap = { offset ->
+                        val width = size.width
+                        if (offset.x < width * 0.28f) {
+                            if (pagerState.currentPage > 0) {
+                                scope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) }
+                            }
+                        } else if (offset.x > width * 0.65f) {
+                            if (pagerState.currentPage < STORY_SLIDE_COUNT - 1) {
+                                scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
+                            } else {
+                                onClose()
+                            }
+                        }
+                    },
+                )
+            },
+    ) {
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier.fillMaxSize(),
+        ) { page ->
+            val isActive = pagerState.currentPage == page
+            YearReviewSlideHost(
+                page = page,
+                summary = summary,
+                isActive = isActive || revealImmediate,
+                revealImmediate = revealImmediate,
+                bottomInset = bottomInset,
+                onNext = {
+                    if (pagerState.currentPage < STORY_SLIDE_COUNT - 1) {
+                        scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
+                    }
+                },
+                onPlay = onPlay,
+                onOpenArtist = onOpenArtist,
+            )
+        }
+
+        // Верхняя панель сторис
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                for (i in 0 until STORY_SLIDE_COUNT) {
+                    val segProgress = when {
+                        i < pagerState.currentPage -> 1f
+                        i == pagerState.currentPage -> progress.value
+                        else -> 0f
+                    }
+                    val activeColors = slideColors(pagerState.currentPage)
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(4.dp)
+                            .clip(CircleShape)
+                            .background(activeColors.content.copy(alpha = 0.22f)),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .fillMaxWidth(segProgress)
+                                .clip(CircleShape)
+                                .background(activeColors.content),
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val activeColors = slideColors(pagerState.currentPage)
+                Text(
+                    text = "Melo · ${summary.year}",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = activeColors.content.copy(alpha = 0.85f),
+                )
+                IconButton(onClick = onClose, modifier = Modifier.size(36.dp)) {
+                    Icon(Icons.Rounded.Close, contentDescription = "Закрыть", tint = activeColors.content)
+                }
+            }
+        }
+    }
+}
+
+private data class SlidePalette(
+    val bg: Color,
+    val content: Color,
+    val accent: Color,
+    val onAccent: Color,
+    val surfaceTile: Color,
+    val shapeTone: Color,
+)
+
+@Composable
+private fun slideColors(page: Int): SlidePalette {
+    val cs = MaterialTheme.colorScheme
+    return when (page) {
+        0 -> SlidePalette(cs.surfaceContainerLow, cs.onSurface, cs.primary, cs.onPrimary, cs.surfaceContainerHigh, cs.primaryContainer.copy(alpha = 0.55f))
+        1 -> SlidePalette(cs.primaryContainer, cs.onPrimaryContainer, cs.primary, cs.onPrimary, cs.surface.copy(alpha = 0.22f), cs.surface.copy(alpha = 0.14f))
+        2 -> SlidePalette(cs.secondaryContainer, cs.onSecondaryContainer, cs.secondary, cs.onSecondary, cs.surface.copy(alpha = 0.22f), cs.surface.copy(alpha = 0.14f))
+        3 -> SlidePalette(cs.tertiaryContainer, cs.onTertiaryContainer, cs.tertiary, cs.onTertiary, cs.surface.copy(alpha = 0.22f), cs.surface.copy(alpha = 0.14f))
+        else -> SlidePalette(cs.surfaceContainer, cs.onSurface, cs.primary, cs.onPrimary, cs.surfaceContainerHighest, cs.primaryContainer.copy(alpha = 0.45f))
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun YearReviewSlideHost(
+    page: Int,
+    summary: YearReviewSummary,
+    isActive: Boolean,
+    revealImmediate: Boolean,
+    bottomInset: androidx.compose.ui.unit.Dp,
+    onNext: () -> Unit,
+    onPlay: (List<TrackItem>, Int) -> Unit,
+    onOpenArtist: (TrackItem) -> Unit,
+) {
+    val palette = slideColors(page)
+    var step1 by remember(page, revealImmediate) { mutableStateOf(revealImmediate) }
+    var step2 by remember(page, revealImmediate) { mutableStateOf(revealImmediate) }
+    var step3 by remember(page, revealImmediate) { mutableStateOf(revealImmediate) }
+
+    LaunchedEffect(isActive, page, revealImmediate) {
+        if (revealImmediate) {
+            step1 = true; step2 = true; step3 = true
+            return@LaunchedEffect
+        }
+        if (!isActive) {
+            step1 = false; step2 = false; step3 = false
+            return@LaunchedEffect
+        }
+        delay(80)
+        step1 = true
+        delay(320)
+        step2 = true
+        delay(360)
+        step3 = true
+    }
+
+    val inf = rememberInfiniteTransition(label = "m3eRot_$page")
+    val bgAngle by inf.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(28000, easing = LinearEasing), RepeatMode.Restart),
+        label = "bgAngle",
+    )
+    val rot = if (revealImmediate) 0f else bgAngle
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(palette.bg),
+    ) {
+        // Крупные фоновые формы без пустот
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .offset(x = 90.dp, y = (-40).dp)
+                .size(340.dp)
+                .graphicsLayer { rotationZ = rot }
+                .clip(
+                    when (page) {
+                        0 -> MaterialShapes.SoftBurst.toShape()
+                        1 -> MaterialShapes.Cookie9Sided.toShape()
+                        2 -> MaterialShapes.Clover4Leaf.toShape()
+                        3 -> MaterialShapes.Sunny.toShape()
+                        else -> MaterialShapes.Flower.toShape()
+                    },
+                )
+                .background(palette.shapeTone),
+        )
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .offset(x = (-90).dp, y = 80.dp)
+                .size(280.dp)
+                .graphicsLayer { rotationZ = -rot * 0.7f }
+                .clip(MaterialShapes.Cookie12Sided.toShape())
+                .background(palette.shapeTone),
+        )
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(start = 20.dp, end = 20.dp, top = 72.dp, bottom = 20.dp + bottomInset),
+        ) {
+            when (page) {
+                0 -> SlideIntro(summary, palette, step1, step2, step3, rot, onNext)
+                1 -> SlideMinutes(summary, palette, step1, step2, step3, revealImmediate, rot)
+                2 -> SlideArtists(summary, palette, step1, step2, step3, revealImmediate, onOpenArtist)
+                3 -> SlideTracks(summary, palette, step1, step2, step3, onPlay)
+                else -> SlideTaste(summary, palette, step1, step2, step3, revealImmediate)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun SlideIntro(
+    summary: YearReviewSummary,
+    palette: SlidePalette,
+    step1: Boolean,
+    step2: Boolean,
+    step3: Boolean,
+    rot: Float,
+    onNext: () -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        // Верхний крупный выразительный герб года
+        RevealBlock(visible = step1, modifier = Modifier.weight(1f)) {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(250.dp)
+                        .graphicsLayer { rotationZ = rot * 0.4f }
+                        .clip(MaterialShapes.SoftBurst.toShape())
+                        .background(palette.shapeTone),
+                )
+                Box(
+                    modifier = Modifier
+                        .size(188.dp)
+                        .clip(MaterialShapes.Cookie9Sided.toShape())
+                        .background(palette.accent),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(
+                            imageVector = Icons.Rounded.Insights,
+                            contentDescription = null,
+                            tint = palette.onAccent,
+                            modifier = Modifier.size(36.dp),
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = "${summary.year}",
+                            style = MaterialTheme.typography.displayMedium.copy(fontSize = 48.sp, letterSpacing = (-1.5).sp),
+                            fontWeight = FontWeight.Black,
+                            color = palette.onAccent,
+                        )
+                    }
+                }
+            }
+        }
+
+        // Нижняя плотная редакционная типографика + Pill-кнопка
+        Column(modifier = Modifier.fillMaxWidth()) {
+            RevealBlock(visible = step2) {
+                Column {
+                    Text(
+                        text = "Твой звук\nэтого года",
+                        style = MaterialTheme.typography.displayMedium.copy(fontSize = 44.sp, lineHeight = 46.sp, letterSpacing = (-1.2).sp),
+                        fontWeight = FontWeight.Black,
+                        color = palette.content,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        text = "Активный хронометраж, ротация артистов, плотность повторов и распределение источников",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = palette.content.copy(alpha = 0.78f),
+                    )
+                }
+            }
+            Spacer(Modifier.height(22.dp))
+            RevealBlock(visible = step3) {
+                Surface(
+                    shape = CircleShape,
+                    color = palette.accent,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(58.dp)
+                        .clip(CircleShape)
+                        .clickable(onClick = onNext),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = "Смотреть итоги",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = palette.onAccent,
+                        )
+                        Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, tint = palette.onAccent)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun SlideMinutes(
+    summary: YearReviewSummary,
+    palette: SlidePalette,
+    step1: Boolean,
+    step2: Boolean,
+    step3: Boolean,
+    revealImmediate: Boolean,
+    rot: Float,
+) {
+    val animatedMinutes by animateIntAsState(
+        targetValue = if (step2) summary.totalMinutes.toInt() else 0,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessLow),
+        label = "minutesRoll",
+    )
+    val displayMinutes = if (revealImmediate) summary.totalMinutes.toInt() else animatedMinutes
+    val hours = summary.totalMinutes / 60
+
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        // Верхний заголовок-плашка
+        RevealBlock(visible = step1) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Surface(shape = CircleShape, color = palette.surfaceTile) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Rounded.Schedule, contentDescription = null, tint = palette.content, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Время в звуке", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = palette.content)
+                    }
+                }
+                if (hours > 0) {
+                    Text(
+                        text = "~$hours ч",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Black,
+                        color = palette.content,
+                    )
+                }
+            }
+        }
+
+        // Центр: гигантская фигура Cookie9Sided с цифрой минут
+        RevealBlock(visible = step2, modifier = Modifier.weight(1f)) {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(292.dp)
+                        .graphicsLayer { rotationZ = if (revealImmediate) 0f else rot * 0.2f }
+                        .clip(MaterialShapes.Cookie9Sided.toShape())
+                        .background(palette.accent),
+                )
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = "$displayMinutes",
+                        style = MaterialTheme.typography.displayLarge.copy(fontSize = 84.sp, lineHeight = 84.sp, letterSpacing = (-3.0).sp),
+                        fontWeight = FontWeight.Black,
+                        color = palette.onAccent,
+                    )
+                    Text(
+                        text = "минут музыки",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = palette.onAccent.copy(alpha = 0.88f),
+                    )
+                }
+            }
+        }
+
+        // Низ: асимметричная Bento-сетка показателей
+        RevealBlock(visible = step3) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(topStart = 32.dp, bottomStart = 32.dp, topEnd = 14.dp, bottomEnd = 14.dp),
+                        color = palette.surfaceTile,
+                        modifier = Modifier.weight(1.2f).height(96.dp),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            Text("${summary.totalPlays}", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, color = palette.content)
+                            Text("Прослушиваний", style = MaterialTheme.typography.labelMedium, color = palette.content.copy(alpha = 0.78f))
+                        }
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(topStart = 14.dp, bottomStart = 14.dp, topEnd = 32.dp, bottomEnd = 32.dp),
+                        color = palette.surfaceTile,
+                        modifier = Modifier.weight(1f).height(96.dp),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            Text("${summary.uniqueTracksCount}", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, color = palette.content)
+                            Text("Разных треков", style = MaterialTheme.typography.labelMedium, color = palette.content.copy(alpha = 0.78f))
+                        }
+                    }
+                }
+                Surface(
+                    shape = CircleShape,
+                    color = palette.surfaceTile,
+                    modifier = Modifier.fillMaxWidth().height(54.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text("Сохранено в любимое", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = palette.content)
+                        Text("${summary.favoritesCount}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black, color = palette.content)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun SlideArtists(
+    summary: YearReviewSummary,
+    palette: SlidePalette,
+    step1: Boolean,
+    step2: Boolean,
+    step3: Boolean,
+    revealImmediate: Boolean,
+    onOpenArtist: (TrackItem) -> Unit,
+) {
+    val top = summary.favoriteArtists.firstOrNull()
+    val morphProgress by animateFloatAsState(
+        targetValue = if (step2) 0.14f else 0f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
+        label = "artistSeal",
+    )
+
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        RevealBlock(visible = step1) {
+            Surface(shape = CircleShape, color = palette.surfaceTile) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Rounded.Person, contentDescription = null, tint = palette.content, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Артист года", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = palette.content)
+                }
+            }
+        }
+
+        // Главный артист: крупный портрет + наклонённый бейдж #1
+        if (top != null) {
+            RevealBlock(visible = step2, modifier = Modifier.weight(1f)) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(RoundedCornerShape(32.dp))
+                        .clickable { onOpenArtist(top.artistItem) },
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(contentAlignment = Alignment.BottomEnd) {
+                        Artwork(
+                            url = top.thumbnailUrl,
+                            modifier = Modifier
+                                .size(204.dp)
+                                .clip(
+                                    MorphingCookieShape(
+                                        petals = 10,
+                                        amp = 0.08f,
+                                        cornerRadiusDp = 32.dp,
+                                        progress = if (revealImmediate) 0.14f else morphProgress,
+                                    ),
+                                ),
+                        )
+                        Box(
+                            modifier = Modifier
+                                .offset(x = 8.dp, y = 4.dp)
+                                .size(62.dp)
+                                .clip(MaterialShapes.SoftBurst.toShape())
+                                .background(palette.accent),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text("#1", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black, color = palette.onAccent)
+                        }
+                    }
+                    Spacer(Modifier.height(18.dp))
+                    Text(
+                        text = top.name,
+                        style = MaterialTheme.typography.displaySmall.copy(fontSize = 40.sp, letterSpacing = (-1.0).sp),
+                        fontWeight = FontWeight.Black,
+                        color = palette.content,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (top.playsCount > 0) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = "${top.playsCount} прослушиваний за год",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = palette.content.copy(alpha = 0.78f),
+                        )
+                    }
+                }
+            }
+        }
+
+        // Низ: 2 крупные плитки #2 и #3 рядом
+        RevealBlock(visible = step3) {
+            val rest = summary.favoriteArtists.drop(1).take(2)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                rest.forEachIndexed { idx, artist ->
+                    val shape = if (idx == 0) {
+                        RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp, topEnd = 16.dp, bottomEnd = 16.dp)
+                    } else {
+                        RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp, topEnd = 28.dp, bottomEnd = 28.dp)
+                    }
+                    Surface(
+                        shape = shape,
+                        color = palette.surfaceTile,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(132.dp)
+                            .clip(shape)
+                            .clickable { onOpenArtist(artist.artistItem) },
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Artwork(url = artist.thumbnailUrl, modifier = Modifier.size(44.dp).clip(CircleShape))
+                                Text("#${idx + 2}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black, color = palette.content.copy(alpha = 0.75f))
+                            }
+                            Column {
+                                Text(
+                                    text = artist.name,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = palette.content,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                if (artist.playsCount > 0) {
+                                    Text(
+                                        text = "${artist.playsCount} раз",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = palette.content.copy(alpha = 0.75f),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun SlideTracks(
+    summary: YearReviewSummary,
+    palette: SlidePalette,
+    step1: Boolean,
+    step2: Boolean,
+    step3: Boolean,
+    onPlay: (List<TrackItem>, Int) -> Unit,
+) {
+    val trackList = summary.topTracks.map { it.track }
+    val top = summary.topTracks.firstOrNull()
+
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        RevealBlock(visible = step1) {
+            Surface(shape = CircleShape, color = palette.surfaceTile) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = palette.content, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Трек на повторе", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = palette.content)
+                }
+            }
+        }
+
+        // Главный трек #1 — крупная фигурная карточка
+        if (top != null) {
+            RevealBlock(visible = step2, modifier = Modifier.weight(1f)) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(36.dp),
+                        color = palette.surfaceTile,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(36.dp))
+                            .clickable { onPlay(trackList, 0) },
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(22.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Box(contentAlignment = Alignment.TopEnd) {
+                                Artwork(
+                                    url = top.track.thumbnailUrl,
+                                    modifier = Modifier
+                                        .size(164.dp)
+                                        .clip(MaterialShapes.Clover4Leaf.toShape()),
+                                )
+                                Surface(
+                                    shape = CircleShape,
+                                    color = palette.accent,
+                                    modifier = Modifier.offset(x = 6.dp, y = (-6).dp),
+                                ) {
+                                    Text(
+                                        text = "${top.playCount}x",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Black,
+                                        color = palette.onAccent,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.height(18.dp))
+                            Text(
+                                text = top.track.title,
+                                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Black),
+                                color = palette.content,
+                                textAlign = TextAlign.Center,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            top.track.uploader?.let { up ->
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text = up,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = palette.content.copy(alpha = 0.78f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            Spacer(Modifier.height(16.dp))
+                            Surface(
+                                shape = CircleShape,
+                                color = palette.accent,
+                                modifier = Modifier.height(46.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 20.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = palette.onAccent)
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Включить №1", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = palette.onAccent)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Низ: ступенчатые смещённые карточки #2 и #3
+        RevealBlock(visible = step3) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                summary.topTracks.drop(1).take(2).forEachIndexed { idx, stat ->
+                    val endPad = if (idx == 0) 24.dp else 0.dp
+                    val startPad = if (idx == 1) 24.dp else 0.dp
+                    Surface(
+                        shape = CircleShape,
+                        color = palette.surfaceTile,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = startPad, end = endPad)
+                            .clip(CircleShape)
+                            .clickable { onPlay(trackList, idx + 1) },
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        ) {
+                            Artwork(
+                                url = stat.track.thumbnailUrl,
+                                modifier = Modifier.size(44.dp).clip(CircleShape),
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stat.track.title,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = palette.content,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                stat.track.uploader?.let { up ->
+                                    Text(
+                                        text = up,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = palette.content.copy(alpha = 0.75f),
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
+                            Text(
+                                text = "#${idx + 2} · ${stat.playCount}x",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Black,
+                                color = palette.content,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SlideTaste(
+    summary: YearReviewSummary,
+    palette: SlidePalette,
+    step1: Boolean,
+    step2: Boolean,
+    step3: Boolean,
+    revealImmediate: Boolean,
+) {
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        // Верх: крупный заголовок + длительность
+        RevealBlock(visible = step1) {
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.GraphicEq, contentDescription = null, tint = palette.accent, modifier = Modifier.size(22.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Профиль ротации", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = palette.accent)
+                }
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = "Вкусовые\nпредпочтения",
+                    style = MaterialTheme.typography.displaySmall.copy(fontSize = 38.sp, lineHeight = 40.sp, letterSpacing = (-0.8).sp),
+                    fontWeight = FontWeight.Black,
+                    color = palette.content,
+                )
+                if (summary.avgTrackDurationSec > 0L) {
+                    Spacer(Modifier.height(10.dp))
+                    val m = summary.avgTrackDurationSec / 60
+                    val sec = summary.avgTrackDurationSec % 60
+                    Surface(shape = CircleShape, color = palette.surfaceTile) {
+                        Text(
+                            text = "Средний трек · %d:%02d".format(m, sec),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = palette.content,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                        )
+                    }
+                }
+            }
+        }
+
+        // Середина: разноразмерные теги вкуса (крупные лидеры + средние)
+        if (summary.tasteKeywords.isNotEmpty()) {
+            RevealBlock(visible = step2, modifier = Modifier.weight(1f)) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        summary.tasteKeywords.forEachIndexed { idx, kw ->
+                            val isHero = idx < 2
+                            val pillShape = when (idx % 3) {
+                                0 -> CircleShape
+                                1 -> RoundedCornerShape(topStart = 24.dp, bottomEnd = 24.dp, topEnd = 10.dp, bottomStart = 10.dp)
+                                else -> RoundedCornerShape(16.dp)
+                            }
+                            val bg = if (isHero) palette.accent else palette.surfaceTile
+                            val fg = if (isHero) palette.onAccent else palette.content
+                            Box(
+                                modifier = Modifier
+                                    .clip(pillShape)
+                                    .background(bg)
+                                    .padding(
+                                        horizontal = if (isHero) 22.dp else 16.dp,
+                                        vertical = if (isHero) 14.dp else 10.dp,
+                                    ),
+                            ) {
+                                Text(
+                                    text = kw,
+                                    style = if (isHero) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleSmall,
+                                    fontWeight = if (isHero) FontWeight.Black else FontWeight.SemiBold,
+                                    color = fg,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Низ: крупные пропорциональные блоки платформ
+        if (summary.sourceBreakdown.isNotEmpty()) {
+            RevealBlock(visible = step3) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "Распределение по платформам",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = palette.content.copy(alpha = 0.7f),
+                    )
+                    summary.sourceBreakdown.forEachIndexed { idx, share ->
+                        val label = when (share.source) {
+                            Source.YOUTUBE_MUSIC -> "YouTube Music"
+                            Source.SOUNDCLOUD -> "SoundCloud"
+                            Source.BANDCAMP -> "Bandcamp"
+                            Source.DEEZER -> "Deezer"
+                            Source.TIDAL -> "Tidal"
+                            Source.LOCAL -> "Локальные файлы"
+                        }
+                        val barAnim by animateFloatAsState(
+                            targetValue = if (step3) share.percent / 100f else 0f,
+                            animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessLow),
+                            label = "bar_${share.source}",
+                        )
+                        val fillFraction = (if (revealImmediate) share.percent / 100f else barAnim).coerceIn(0.08f, 1f)
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .clip(CircleShape)
+                                .background(palette.surfaceTile),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxHeight()
+                                    .fillMaxWidth(fillFraction)
+                                    .clip(CircleShape)
+                                    .background(if (idx == 0) palette.accent else palette.content.copy(alpha = 0.22f)),
+                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 18.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (idx == 0) palette.onAccent else palette.content,
+                                )
+                                Text(
+                                    text = "${share.percent}%",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Black,
+                                    color = palette.content,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RevealBlock(
+    visible: Boolean,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    Box(modifier = modifier) {
+        AnimatedVisibility(
+            visible = visible,
+            enter = fadeIn(tween(300)) + slideInVertically(
+                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
+            ) { it / 3 },
+        ) {
+            content()
+        }
+    }
+}

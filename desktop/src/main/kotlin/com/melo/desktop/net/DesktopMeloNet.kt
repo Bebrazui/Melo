@@ -56,7 +56,6 @@ object DesktopMeloNet {
                     if (isByeDpiActive) {
                         listOf(
                             Proxy(Proxy.Type.SOCKS, InetSocketAddress(ByeDpiManager.DEFAULT_HOST, ByeDpiManager.DEFAULT_PORT)),
-                            Proxy.NO_PROXY,
                         )
                     } else {
                         listOf(Proxy.NO_PROXY)
@@ -84,8 +83,8 @@ object DesktopMeloNet {
 
     private val bootstrapClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
-            .callTimeout(15, TimeUnit.SECONDS)
-            .proxySelector(byedpiSelector)
+            .callTimeout(10, TimeUnit.SECONDS)
+            .proxy(Proxy.NO_PROXY)
             .protocols(listOf(okhttp3.Protocol.HTTP_2, okhttp3.Protocol.HTTP_1_1))
             .build()
     }
@@ -105,16 +104,17 @@ object DesktopMeloNet {
 
     val okHttpClient: OkHttpClient by lazy {
         val dispatcher = okhttp3.Dispatcher().apply {
-            maxRequests = 32
-            maxRequestsPerHost = 8
+            maxRequests = 64
+            maxRequestsPerHost = 16
         }
         OkHttpClient.Builder()
             .dispatcher(dispatcher)
             .proxySelector(byedpiSelector)
             .dns(doh)
-            .protocols(listOf(okhttp3.Protocol.HTTP_2, okhttp3.Protocol.HTTP_1_1))
+            .protocols(listOf(okhttp3.Protocol.HTTP_1_1))
+            .connectionPool(okhttp3.ConnectionPool(16, 30, TimeUnit.SECONDS))
             .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(30, TimeUnit.SECONDS)
+            .readTimeout(60, TimeUnit.SECONDS)
             .retryOnConnectionFailure(true)
             .build()
     }

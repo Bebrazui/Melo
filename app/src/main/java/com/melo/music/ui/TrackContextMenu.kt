@@ -139,7 +139,7 @@ fun TrackContextMenu(
                                     modifier = Modifier
                                         .size(44.dp)
                                         .clip(RoundedCornerShape(10.dp))
-                                        .background(Color(0xFF26262C)),
+                                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     if (pl.coverUrl != null) {
@@ -152,7 +152,7 @@ fun TrackContextMenu(
                                         Icon(
                                             Icons.Rounded.LibraryMusic,
                                             contentDescription = null,
-                                            tint = Color.White.copy(alpha = 0.3f),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                             modifier = Modifier.size(22.dp),
                                         )
                                     }

@@ -315,17 +315,19 @@ fun SeaCard(
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
+                            .height(32.dp)
                             .pressScale(0.92f)
-                            .clip(RoundedCornerShape(20.dp))
+                            .clip(RoundedCornerShape(16.dp))
                             .background(bg)
                             .clickable { onMoodSelect(mood) }
-                            .padding(horizontal = 14.dp, vertical = 7.dp),
+                            .padding(horizontal = 14.dp),
                     ) {
                         Text(
                             text = mood,
                             fontSize = 12.sp,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                             color = textCol,
+                            lineHeight = 12.sp,
                         )
                     }
                 }

@@ -16,15 +16,22 @@ import java.net.URI
  */
 class OkHttpDownloader(
     private val client: OkHttpClient = OkHttpClient.Builder()
-        .callTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
+        .connectTimeout(4, java.util.concurrent.TimeUnit.SECONDS)
+        .readTimeout(12, java.util.concurrent.TimeUnit.SECONDS)
+        .callTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
+        .dns(MeloNet.dns)
+        .eventListener(MeloNet.connectFailureTracker)
         .build(),
 ) : Downloader() {
 
     private val dynamicProxyClient: OkHttpClient by lazy {
         client.newBuilder()
-            .callTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
+            .connectTimeout(4, java.util.concurrent.TimeUnit.SECONDS)
+            .readTimeout(12, java.util.concurrent.TimeUnit.SECONDS)
+            .callTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
             .dns(MeloNet.dns)
             .proxySelector(MeloNet.byedpiSelector)
+            .eventListener(MeloNet.connectFailureTracker)
             .protocols(listOf(okhttp3.Protocol.HTTP_1_1))
             .addInterceptor(ScRetryInterceptor)
             .build()

@@ -41,6 +41,9 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -311,54 +314,62 @@ internal fun MeloBottomNav(selected: MeloTab, onSelect: (MeloTab) -> Unit) {
             .padding(start = 20.dp, end = 20.dp, bottom = 12.dp, top = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Surface(
-            shape = RoundedCornerShape(32.dp),
-            color = navBg,
-            shadowElevation = 8.dp,
-            border = navBorder,
-            modifier = Modifier.fillMaxWidth().height(62.dp),
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.foundation.LocalIndication provides androidx.compose.material3.ripple(),
         ) {
-            Row(
-                modifier = Modifier.fillMaxSize().padding(horizontal = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceAround,
+            Surface(
+                shape = RoundedCornerShape(32.dp),
+                color = navBg,
+                shadowElevation = 8.dp,
+                border = navBorder,
+                modifier = Modifier.fillMaxWidth().height(62.dp),
             ) {
-                tabs.forEach { (tab, icon, label) ->
-                    val isSelected = selected == tab
+                Row(
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 6.dp).selectableGroup(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceAround,
+                ) {
+                    tabs.forEach { (tab, icon, label) ->
+                        val isSelected = selected == tab
 
-                    Surface(
-                        shape = CircleShape,
-                        color = if (isSelected) cs.primaryContainer else Color.Transparent,
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .clickable { onSelect(tab) }
-                            .padding(vertical = 4.dp),
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center,
-                            modifier = Modifier.padding(horizontal = if (isSelected) 16.dp else 12.dp, vertical = 8.dp),
+                        Surface(
+                            shape = CircleShape,
+                            color = if (isSelected) cs.primaryContainer else Color.Transparent,
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .selectable(
+                                    selected = isSelected,
+                                    onClick = { onSelect(tab) },
+                                    role = Role.Tab,
+                                )
+                                .padding(vertical = 4.dp),
                         ) {
-                            Icon(
-                                imageVector = icon,
-                                contentDescription = label,
-                                tint = if (isSelected) cs.onPrimaryContainer else unselectedTint,
-                                modifier = Modifier.size(22.dp),
-                            )
-                            AnimatedVisibility(
-                                visible = isSelected,
-                                enter = fadeIn() + expandHorizontally(),
-                                exit = fadeOut() + shrinkHorizontally(),
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center,
+                                modifier = Modifier.padding(horizontal = if (isSelected) 16.dp else 12.dp, vertical = 8.dp),
                             ) {
-                                Row {
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(
-                                        text = label,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.Bold,
-                                        color = cs.onPrimaryContainer,
-                                        maxLines = 1,
-                                    )
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = label,
+                                    tint = if (isSelected) cs.onPrimaryContainer else unselectedTint,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                                AnimatedVisibility(
+                                    visible = isSelected,
+                                    enter = fadeIn() + expandHorizontally(),
+                                    exit = fadeOut() + shrinkHorizontally(),
+                                ) {
+                                    Row {
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.Bold,
+                                            color = cs.onPrimaryContainer,
+                                            maxLines = 1,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -391,39 +402,47 @@ internal fun MeloNavRail(selected: MeloTab, onSelect: (MeloTab) -> Unit, modifie
             .padding(start = 12.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
-        Surface(
-            shape = RoundedCornerShape(32.dp),
-            color = navBg,
-            shadowElevation = 8.dp,
-            border = navBorder,
-            modifier = Modifier.width(64.dp).fillMaxHeight(),
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.foundation.LocalIndication provides androidx.compose.material3.ripple(),
         ) {
-            Column(
-                modifier = Modifier.fillMaxSize().padding(vertical = 12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.SpaceEvenly,
+            Surface(
+                shape = RoundedCornerShape(32.dp),
+                color = navBg,
+                shadowElevation = 8.dp,
+                border = navBorder,
+                modifier = Modifier.width(64.dp).fillMaxHeight(),
             ) {
-                tabs.forEach { (tab, icon, label) ->
-                    val isSelected = selected == tab
+                Column(
+                    modifier = Modifier.fillMaxSize().padding(vertical = 12.dp).selectableGroup(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.SpaceEvenly,
+                ) {
+                    tabs.forEach { (tab, icon, label) ->
+                        val isSelected = selected == tab
 
-                    Surface(
-                        shape = CircleShape,
-                        color = if (isSelected) cs.primaryContainer else Color.Transparent,
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .clickable { onSelect(tab) }
-                            .padding(horizontal = 4.dp),
-                    ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier.size(48.dp),
+                        Surface(
+                            shape = CircleShape,
+                            color = if (isSelected) cs.primaryContainer else Color.Transparent,
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .selectable(
+                                    selected = isSelected,
+                                    onClick = { onSelect(tab) },
+                                    role = Role.Tab,
+                                )
+                                .padding(horizontal = 4.dp),
                         ) {
-                            Icon(
-                                imageVector = icon,
-                                contentDescription = label,
-                                tint = if (isSelected) cs.onPrimaryContainer else unselectedTint,
-                                modifier = Modifier.size(22.dp),
-                            )
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.size(48.dp),
+                            ) {
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = label,
+                                    tint = if (isSelected) cs.onPrimaryContainer else unselectedTint,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            }
                         }
                     }
                 }

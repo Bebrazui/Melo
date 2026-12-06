@@ -2,6 +2,9 @@ package com.melo.music.playback
 
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes as PlatformAudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -54,6 +57,7 @@ class PlaybackService : MediaSessionService() {
         /** Переключение треков из наушников / уведомления (резолвит и играет UI). */
         var onSkipNext: (() -> Unit)? = null
         var onSkipPrev: (() -> Unit)? = null
+        var onPlaybackFailed: (() -> Unit)? = null
 
         /** Кроссфейд: длительность наложения (мс). 0 = выключен. */
         var crossfadeMs: Int = 4000
@@ -126,6 +130,12 @@ class PlaybackService : MediaSessionService() {
         val activePlayer: ExoPlayer? get() = activePlayerProvider?.invoke()
 
         @Volatile var currentAudioStreamUrl: String? = null
+        @Volatile var altAudioUrls: List<String> = emptyList()
+        @Volatile var altAudioIndex: Int = 0
+        fun setAltAudioStreams(urls: List<String>) {
+            altAudioUrls = urls
+            altAudioIndex = 0
+        }
 
         var switchStreamUrlCmd: ((url: String, positionMs: Long) -> Unit)? = null
         fun switchStream(url: String, positionMs: Long) {
@@ -154,6 +164,8 @@ class PlaybackService : MediaSessionService() {
     private val standby: ExoPlayer get() = if (usingA) playerB else playerA
 
     private var crossfading = false
+    private var standbyPreparedUrl: String? = null
+    private var fadeRunnable: Runnable? = null
     private val handler = Handler(Looper.getMainLooper())
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
 
@@ -204,14 +216,30 @@ class PlaybackService : MediaSessionService() {
         val okClient = OkHttpClient.Builder()
             .dns(com.melo.music.net.MeloNet.dns)
             .proxySelector(com.melo.music.net.MeloNet.byedpiSelector)
+            .eventListener(com.melo.music.net.MeloNet.connectFailureTracker)
             .protocols(listOf(okhttp3.Protocol.HTTP_1_1))
-            .connectTimeout(12, java.util.concurrent.TimeUnit.SECONDS)
-            .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
+            .connectTimeout(4, java.util.concurrent.TimeUnit.SECONDS)
+            .readTimeout(6, java.util.concurrent.TimeUnit.SECONDS)
             .retryOnConnectionFailure(true)
-            .connectionPool(okhttp3.ConnectionPool(16, 25, java.util.concurrent.TimeUnit.SECONDS))
+            .connectionPool(okhttp3.ConnectionPool(4, 5, java.util.concurrent.TimeUnit.SECONDS))
             .addInterceptor { chain ->
-                var req = chain.request()
+                var req = chain.request().newBuilder()
+                    .header("Connection", "close")
+                    .build()
                 val host = req.url.host
+                if (host.contains("googlevideo.com")) {
+                    val clientParam = req.url.queryParameter("c")?.uppercase()
+                    val matchedUa = when (clientParam) {
+                        "ANDROID", "ANDROID_MUSIC", "ANDROID_TESTSUITE", "ANDROID_VR" ->
+                            "com.google.android.youtube/19.29.37 (Linux; U; Android 14) gzip"
+                        "IOS", "IOS_MUSIC" ->
+                            "com.google.ios.youtube/19.29.1 (iPhone16,2; U; CPU iOS 17_5_1 like Mac OS X)"
+                        else -> null
+                    }
+                    if (matchedUa != null) {
+                        req = req.newBuilder().header("User-Agent", matchedUa).build()
+                    }
+                }
                 if (com.melo.music.auth.YouTubeAccountManager.isLoggedIn) {
                     if (host.contains("youtube.com") && !host.contains("googlevideo.com")) {
                         com.melo.music.auth.YouTubeAccountManager.getCookies()?.let { cookies ->
@@ -228,9 +256,10 @@ class PlaybackService : MediaSessionService() {
                     if (host.contains("sndcdn") || host.contains("soundcloud")) {
                         com.melo.music.util.FileLog.d("MeloPlay", "SC chunk ${resp.code} in ${dt}ms: ${req.url.pathSegments.lastOrNull()}")
                     }
-                    val tag = if (resp.code !in 200..299) req.url.toString().take(180) else host
+                    val tag = if (resp.code !in 200..299) req.url.toString().take(280) else host
                     if (resp.code !in 200..299) {
                         android.util.Log.e("MeloPlay", "HTTP ${resp.code} <- $tag")
+                        com.melo.music.util.FileLog.e("MeloPlay", "HTTP ${resp.code} <- $tag")
                     }
                     resp
                 } catch (e: Exception) {
@@ -252,7 +281,7 @@ class PlaybackService : MediaSessionService() {
         // Транзиентные сетевые сбои (таймаут/RST/потеря сети) повторяем агрессивно,
         // чтобы при пропадании и появлении интернета плеер не вылетал в STATE_IDLE.
         val loadErrorPolicy = object : androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy() {
-            override fun getMinimumLoadableRetryCount(dataType: Int): Int = 10
+            override fun getMinimumLoadableRetryCount(dataType: Int): Int = 3
 
             override fun getRetryDelayMsFor(
                 info: androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy.LoadErrorInfo,
@@ -263,7 +292,16 @@ class PlaybackService : MediaSessionService() {
                 ) {
                     return androidx.media3.common.C.TIME_UNSET // 4xx: протухла ссылка — пусть пере-резолвит
                 }
-                return minOf(info.errorCount * 1_000L, 5_000L)
+                val msg = ex.message.orEmpty()
+                if (ex is java.net.SocketException && msg.contains("SOCKS", ignoreCase = true)) {
+                    ByeDpiProxy.ensureRunning()
+                }
+                val isDeadConnect = ex is java.net.SocketTimeoutException ||
+                    (ex is java.net.SocketException && msg.contains("SOCKS", ignoreCase = true))
+                if (isDeadConnect && info.errorCount >= 2) {
+                    return androidx.media3.common.C.TIME_UNSET // не висим 2-3 минуты на мёртвом CDN
+                }
+                return minOf(info.errorCount * 1_000L, 3_000L)
             }
         }
         // Важно: у каждого плеера СВОЙ LoadControl (общий требует общий поток).
@@ -293,7 +331,7 @@ class PlaybackService : MediaSessionService() {
                 .build()
 
             return ExoPlayer.Builder(this, renderersFactory)
-                .setAudioAttributes(audioAttributes, true)
+                .setAudioAttributes(audioAttributes, false)
                 .setHandleAudioBecomingNoisy(true)
                 .setMediaSourceFactory(
                     DefaultMediaSourceFactory(dsFactory).setLoadErrorHandlingPolicy(loadErrorPolicy),
@@ -490,13 +528,100 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
+    private var audioFocusRequest: AudioFocusRequest? = null
+    private var hasAudioFocus = false
+    private var pausedByAudioFocus = false
+
+    private val audioFocusListener = AudioManager.OnAudioFocusChangeListener { focusChange ->
+        handler.post {
+            when (focusChange) {
+                AudioManager.AUDIOFOCUS_LOSS -> {
+                    hasAudioFocus = false
+                    pausedByAudioFocus = false
+                    abortCrossfade()
+                    active.pause()
+                }
+                AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
+                    hasAudioFocus = false
+                    if (active.isPlaying) {
+                        pausedByAudioFocus = true
+                        abortCrossfade()
+                        active.pause()
+                    }
+                }
+                AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
+                    if (!crossfading) active.volume = 0.25f
+                }
+                AudioManager.AUDIOFOCUS_GAIN -> {
+                    hasAudioFocus = true
+                    if (!crossfading) active.volume = 1f
+                    if (pausedByAudioFocus) {
+                        pausedByAudioFocus = false
+                        active.play()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun requestServiceAudioFocus() {
+        if (hasAudioFocus) return
+        val am = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+        val req = audioFocusRequest ?: AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+            .setAudioAttributes(
+                PlatformAudioAttributes.Builder()
+                    .setContentType(PlatformAudioAttributes.CONTENT_TYPE_MUSIC)
+                    .setUsage(PlatformAudioAttributes.USAGE_MEDIA)
+                    .build(),
+            )
+            .setOnAudioFocusChangeListener(audioFocusListener, handler)
+            .build()
+            .also { audioFocusRequest = it }
+        if (am.requestAudioFocus(req) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+            hasAudioFocus = true
+            pausedByAudioFocus = false
+        }
+    }
+
+    private fun abandonServiceAudioFocus() {
+        val am = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+        audioFocusRequest?.let { runCatching { am.abandonAudioFocusRequest(it) } }
+        hasAudioFocus = false
+        pausedByAudioFocus = false
+    }
+
     private val endListener = object : Player.Listener {
         override fun onIsPlayingChanged(playing: Boolean) {
+            if (playing) requestServiceAudioFocus()
             com.melo.music.widget.WidgetUpdater.setPlaying(applicationContext, playing)
         }
         override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
             android.util.Log.e("MeloPlay", "ExoPlayer error: ${error.errorCodeName} (${error.errorCode}): ${error.message}", error)
             com.melo.music.util.FileLog.e("MeloPlay", "ExoPlayer error: ${error.errorCodeName} (${error.errorCode}): ${error.message}")
+            // Если ошибка источника (например, протухшая ссылка HTTP 403 / ERROR_CODE_IO_BAD_HTTP_STATUS) —
+            // уведомляем UI для немедленного перерезолва свежего URL вместо бесконечного ретрая того же мертвого манифеста.
+            val isSourceExpired = error.errorCode == androidx.media3.common.PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS ||
+                error.errorCode == androidx.media3.common.PlaybackException.ERROR_CODE_IO_CLEARTEXT_NOT_PERMITTED ||
+                error.errorCode == androidx.media3.common.PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
+                error.errorCode == androidx.media3.common.PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT ||
+                error.errorCode == androidx.media3.common.PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED
+            if (isSourceExpired) {
+                val alts = altAudioUrls
+                val idx = altAudioIndex
+                if (idx < alts.size) {
+                    val altUrl = alts[idx]
+                    altAudioIndex = idx + 1
+                    com.melo.music.util.FileLog.w("MeloPlay", "Stream failed (${error.errorCode}), switching to alt itag/CDN #${idx + 1}/${alts.size}")
+                    currentAudioStreamUrl = altUrl
+                    switchStreamUrlCmd?.invoke(altUrl, active.currentPosition.coerceAtLeast(0L))
+                    return
+                }
+                if (onPlaybackFailed != null) {
+                    com.melo.music.util.FileLog.w("MeloPlay", "Source error detected, triggering re-resolve from UI")
+                    handler.post { onPlaybackFailed?.invoke() }
+                    return
+                }
+            }
             // При ошибке сетевого тайм-аута или разрыва соединения пробуем мягко восстановиться через 2 секунды
             if (active.playWhenReady) {
                 handler.postDelayed({
@@ -526,14 +651,6 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
-    private var standbyPreparedUrl: String? = null
-    private var fadeRunnable: Runnable? = null
-
-    /**
-     * Цепляет эквалайзер/реверб к аудио-сессии плеера.
-     * Раньше здесь подставлялся sessionId=0 (сессия нового плеера ещё не создана) —
-     * EqualizerManager.attach() падал в catch, и после кроссфейда EQ/реверб отваливались.
-     */
     private fun attachEffects(player: ExoPlayer) {
         val sid = player.audioSessionId
         if (sid == androidx.media3.common.C.AUDIO_SESSION_ID_UNSET || sid == 0) return
@@ -542,59 +659,24 @@ class PlaybackService : MediaSessionService() {
         applyReverb(player)
     }
 
-    /**
-     * Прогревает standby-плеер за 10-12 секунд до конца трека, чтобы
-     * соединение было свежим, буфер полным, а старт кроссфейда мгновенным.
-     */
-    private fun prepareStandbyIfReady() {
-        val url = nextUrl ?: return
-        if (standbyPreparedUrl == url && standby.playbackState != Player.STATE_IDLE) return
-        val title = nextTitle
-        val artwork = nextArtwork
-        val artist = nextArtist
-        val speed = nextSpeed
-        val toP = standby
+    private var listeningAccumMs = 0L
+    @Volatile private var preparedCrossfadeUrl: String? = null
 
-        val cleanA = artist?.let { com.melo.music.extractor.cleanArtistName(it) }
-            ?: (title?.let { com.melo.music.extractor.cleanArtistName(null, it) })
-            ?: ""
-        val cleanT = title?.let { com.melo.music.extractor.cleanTrackTitle(it, cleanA) } ?: ""
-        val meta = MediaMetadata.Builder()
-            .setTitle(cleanT)
-            .setDisplayTitle(cleanT)
-            .setArtist(cleanA)
-            .setAlbumArtist(cleanA)
-            .setSubtitle(cleanA)
-        artwork?.let { meta.setArtworkUri(android.net.Uri.parse(it)) }
-        val isHls = com.melo.music.extractor.isHlsUrl(url)
-        toP.stop()
-        toP.clearMediaItems()
-        toP.setMediaItem(
-            MediaItem.Builder()
-                .setUri(url)
-                .apply {
-                    if (isHls) {
-                        setMimeType(androidx.media3.common.MimeTypes.APPLICATION_M3U8)
-                    }
-                }
-                .setMediaMetadata(meta.build())
-                .build(),
-        )
-        toP.playbackParameters = androidx.media3.common.PlaybackParameters(speed, speed)
-        toP.volume = 0f
-        toP.playWhenReady = false
-        toP.prepare()
-        standbyPreparedUrl = url
-        com.melo.music.util.FileLog.d("MeloFade", "Standby pre-buffered: $cleanT")
-    }
-
-    /** Каждые 200мс проверяем, не пора ли начинать кроссфейд. */
+    /** Каждые 200мс проверяем, не пора ли начинать предзагрузку или кроссфейд. */
     private val crossfadeTick = object : Runnable {
         override fun run() {
             try {
                 val p = active
                 val dur = p.duration
                 val pos = p.currentPosition
+                if (p.isPlaying) {
+                    listeningAccumMs += 200L
+                    if (listeningAccumMs >= 5000L) {
+                        val sec = listeningAccumMs / 1000L
+                        listeningAccumMs %= 1000L
+                        com.melo.music.history.HistoryManager.addListeningSeconds(sec)
+                    }
+                }
                 // Таймер сна по минутам: плавно гасим в конце и ставим паузу.
                 if (sleepEndAt > 0L && p.isPlaying) {
                     val remain = sleepEndAt - android.os.SystemClock.elapsedRealtime()
@@ -607,35 +689,59 @@ class PlaybackService : MediaSessionService() {
                         remain <= SLEEP_FADE_MS -> p.volume = (remain.toFloat() / SLEEP_FADE_MS).coerceIn(0.05f, 1f)
                     }
                 }
-                if (!crossfading &&
+                val next = nextUrl
+                val remain = dur - pos
+                val canCrossfade = !crossfading &&
                     crossfadeMs > 0 &&
                     !sleepEndOfTrack &&
                     sleepEndAt == 0L &&
-                    nextUrl != null &&
+                    next != null &&
                     p.isPlaying &&
-                    dur > 0
-                ) {
-                    val remainMs = dur - pos
-                    // Начинаем прогрев standby задолго до конца, как только есть nextUrl
-                    if (remainMs <= crossfadeMs + 25_000L && remainMs > crossfadeMs) {
-                        prepareStandbyIfReady()
-                    } else if (remainMs <= crossfadeMs) {
-                        prepareStandbyIfReady()
+                    dur > 0 &&
+                    remain > 0
+                if (canCrossfade && remain <= crossfadeMs + 5_000L && preparedCrossfadeUrl != next) {
+                    prepareCrossfade(next!!)
+                }
+                if (canCrossfade && remain <= crossfadeMs) {
+                    val ready = preparedCrossfadeUrl == next && standby.playbackState == Player.STATE_READY
+                    if (ready || remain <= minOf(crossfadeMs, 1500)) {
                         startCrossfade()
                     }
                 }
-            } catch (e: Exception) {
-                com.melo.music.util.FileLog.e("MeloFade", "crossfadeTick error: ${e.message}", e)
+            } catch (_: Exception) {
             }
-            // Адаптивный интервал: когда трек играет далеко от конца, проверяем реже (1000мс),
-            // экономя батарею в фоне. У конца трека (последние 30с) или при таймере сна — проверяем каждые 250мс.
-            val p = active
-            val dur = p.duration
-            val pos = p.currentPosition
-            val nearEnd = dur > 0 && (dur - pos) <= (crossfadeMs + 30_000L)
-            val delayMs = if (!p.isPlaying) 1000L else if (sleepEndAt > 0L || nearEnd) 250L else 1000L
-            handler.postDelayed(this, delayMs)
+            handler.postDelayed(this, 200)
         }
+    }
+
+    private fun buildNextMediaItem(url: String, title: String?, artwork: String?, artist: String?): MediaItem {
+        val meta = MediaMetadata.Builder()
+            .setTitle(title ?: "")
+            .setDisplayTitle(title ?: "")
+            .setArtist(artist ?: "")
+            .setAlbumArtist(artist ?: "")
+            .setSubtitle(artist ?: "")
+        artwork?.let { meta.setArtworkUri(android.net.Uri.parse(it)) }
+        val isHls = com.melo.music.extractor.isHlsUrl(url)
+        return MediaItem.Builder()
+            .setUri(url)
+            .apply {
+                if (isHls) setMimeType(androidx.media3.common.MimeTypes.APPLICATION_M3U8)
+            }
+            .setMediaMetadata(meta.build())
+            .build()
+    }
+
+    private fun prepareCrossfade(url: String) {
+        val toP = standby
+        toP.stop()
+        toP.setMediaItem(buildNextMediaItem(url, nextTitle, nextArtwork, nextArtist))
+        toP.playbackParameters = androidx.media3.common.PlaybackParameters(nextSpeed, nextSpeed)
+        toP.volume = 0f
+        toP.playWhenReady = false
+        toP.prepare()
+        preparedCrossfadeUrl = url
+        com.melo.music.util.FileLog.i("MeloFade", "Preloading standby for crossfade (${crossfadeMs}ms): $nextTitle")
     }
 
     private fun startCrossfade() {
@@ -645,154 +751,70 @@ class PlaybackService : MediaSessionService() {
         val artist = nextArtist
         val advanceIndex = nextIndexPending
         val speed = nextSpeed
+        val wasPreloaded = preparedCrossfadeUrl == url
         crossfading = true
-        nextUrl = null
+        preparedCrossfadeUrl = null
+        clearNext()
 
         val fromP = active
         val toP = standby
 
-        if (standbyPreparedUrl != url || toP.playbackState == Player.STATE_IDLE) {
-            val cleanA = artist?.let { com.melo.music.extractor.cleanArtistName(it) }
-                ?: (title?.let { com.melo.music.extractor.cleanArtistName(null, it) })
-                ?: ""
-            val cleanT = title?.let { com.melo.music.extractor.cleanTrackTitle(it, cleanA) } ?: ""
-            val meta = MediaMetadata.Builder()
-                .setTitle(cleanT)
-                .setDisplayTitle(cleanT)
-                .setArtist(cleanA)
-                .setAlbumArtist(cleanA)
-                .setSubtitle(cleanA)
-            artwork?.let { meta.setArtworkUri(android.net.Uri.parse(it)) }
-            val isHls = com.melo.music.extractor.isHlsUrl(url)
-            toP.stop()
-            toP.clearMediaItems()
-            toP.setMediaItem(
-                MediaItem.Builder()
-                    .setUri(url)
-                    .apply {
-                        if (isHls) {
-                            setMimeType(androidx.media3.common.MimeTypes.APPLICATION_M3U8)
-                        }
-                    }
-                    .setMediaMetadata(meta.build())
-                    .build(),
-            )
+        currentAudioStreamUrl = url
+        if (!wasPreloaded) {
+            toP.setMediaItem(buildNextMediaItem(url, title, artwork, artist))
             toP.playbackParameters = androidx.media3.common.PlaybackParameters(speed, speed)
             toP.prepare()
         }
-
-        currentAudioStreamUrl = url
+        playbackSpeed = speed
         toP.volume = 0f
-        toP.playWhenReady = true
+        toP.play()
+        com.melo.music.util.FileLog.i("MeloFade", "Crossfade START (${crossfadeMs}ms, preloaded=$wasPreloaded) -> [idx=$advanceIndex] $title")
 
-        // Переключаем сессию/UI на новый трек СРАЗУ (меняется заранее, во время наложения).
+        // Переключаем сессию/UI на новый трек СРАЗУ
         usingA = !usingA
         fromP.removeListener(endListener)
         toP.addListener(endListener)
         mediaSession?.player = MeloForwardingPlayer(toP)
-        // Эффекты цепляем только к валидной audio-сессии нового плеера.
-        attachEffects(toP)
+        audioSessionId = toP.audioSessionId
+        EqualizerManager.attach(audioSessionId)
+        applyReverb(toP)
         if (advanceIndex >= 0) {
             queueIndex = advanceIndex
             currentTrackItem = queue.getOrNull(advanceIndex)
-            EqualizerManager.setBassBoostEnabled(currentTrackItem?.bassBoost ?: false)
             onCrossfadeAdvance?.invoke(advanceIndex)
         }
 
-        fun runFade() {
-            val duration = crossfadeMs.toLong().coerceAtLeast(600L)
-            val start = SystemClock.elapsedRealtime()
-            val fade = object : Runnable {
-                override fun run() {
-                    val elapsed = SystemClock.elapsedRealtime() - start
-                    val frac = (elapsed.toFloat() / duration).coerceIn(0f, 1f)
-                    // Равномощный синусный кроссфейд: сумма энергий 1.0 без провала громкости в центре
-                    val rad = frac * (Math.PI.toFloat() / 2f)
-                    fromP.volume = kotlin.math.cos(rad)
-                    toP.volume = kotlin.math.sin(rad)
-                    if (frac < 1f && crossfading) {
-                        // 16мс — обновление громкости чаще, чем буфер аудио (≈20мс):
-                        // ступени на слух не слышны даже при просадке UI-потока.
-                        handler.postDelayed(this, 16)
-                    } else {
-                        fadeRunnable = null
-                        fromP.stop()
-                        fromP.clearMediaItems()
-                        fromP.volume = 1f
-                        toP.volume = 1f
-                        crossfading = false
-                        standbyPreparedUrl = null
-                        com.melo.music.util.FileLog.d("MeloFade", "Crossfade done -> idx=$advanceIndex")
-                    }
+        val duration = crossfadeMs.toLong().coerceAtLeast(50L)
+        val start = SystemClock.elapsedRealtime()
+        val fade = object : Runnable {
+            override fun run() {
+                if (!crossfading) return
+                val elapsed = SystemClock.elapsedRealtime() - start
+                val frac = (elapsed.toFloat() / duration).coerceIn(0f, 1f)
+                val angle = frac * (Math.PI / 2.0)
+                fromP.volume = kotlin.math.cos(angle).toFloat()
+                toP.volume = kotlin.math.sin(angle).toFloat()
+                if (frac < 1f) {
+                    handler.postDelayed(this, 50)
+                } else {
+                    fromP.stop()
+                    fromP.clearMediaItems()
+                    fromP.volume = 1f
+                    toP.volume = 1f
+                    crossfading = false
+                    com.melo.music.util.FileLog.i("MeloFade", "Crossfade DONE -> $title")
                 }
             }
-            fadeRunnable = fade
-            handler.post(fade)
         }
-
-        if (toP.playbackState == Player.STATE_READY) {
-            runFade()
-        } else {
-            // Если standby ещё догружается — НЕ гасим fromP в тишину!
-            // Ждем готовности toP. Когда toP станет готов — запускаем плавный переход.
-            val readyListener = object : Player.Listener {
-                override fun onPlaybackStateChanged(state: Int) {
-                    if (state == Player.STATE_READY) {
-                        toP.removeListener(this)
-                        if (crossfading) runFade()
-                    }
-                }
-            }
-            toP.addListener(readyListener)
-            handler.postDelayed({
-                toP.removeListener(readyListener)
-                if (!crossfading) return@postDelayed
-                if (toP.playbackState == Player.STATE_READY) {
-                    runFade()
-                } else if (fromP.playbackState == Player.STATE_ENDED) {
-                    // Старый трек уже физически кончился, а новый так и не готов за 8с — откатываемся на обычный fallback
-                    com.melo.music.util.FileLog.w("MeloFade", "Standby not ready in 8s and old track ended, fallback")
-                    rollbackCrossfade(fromP, toP)
-                }
-            }, 8000L)
-        }
+        handler.post(fade)
     }
 
-    /** Откат неудачного кроссфейда: возвращаем управление старым треком без провала звука. */
-    private fun rollbackCrossfade(fromP: ExoPlayer, toP: ExoPlayer) {
-        crossfading = false
-        fadeRunnable?.let { handler.removeCallbacks(it) }
-        fadeRunnable = null
-        toP.stop()
-        toP.clearMediaItems()
-        toP.volume = 1f
-        toP.removeListener(endListener)
-        fromP.addListener(endListener)
-        fromP.volume = 1f
-        fromP.playWhenReady = true
-        standbyPreparedUrl = null
-        usingA = !usingA
-        mediaSession?.player = MeloForwardingPlayer(fromP)
-        clearNext()
-        // Старый трек к этому моменту уже доигран — отдаём UI, чтобы он переключил трек.
-        if (fromP.playbackState == Player.STATE_ENDED) {
-            onTrackEnded?.invoke()
-        }
-    }
-
-    /** Прерывает кроссфейд (ручное переключение трека). */
+    /** Прерывает кроссфейд или предзагрузку (ручное переключение трека). */
     private fun abortCrossfade() {
-        standbyPreparedUrl = null
-        fadeRunnable?.let { handler.removeCallbacks(it) }
-        fadeRunnable = null
-        if (!crossfading) {
-            standby.stop()
-            standby.clearMediaItems()
-            standby.volume = 1f
-            clearNext()
-            return
-        }
+        val hadWork = crossfading || preparedCrossfadeUrl != null
         crossfading = false
+        preparedCrossfadeUrl = null
+        if (!hadWork) return
         standby.stop()
         standby.clearMediaItems()
         standby.volume = 1f
@@ -808,6 +830,7 @@ class PlaybackService : MediaSessionService() {
         onTrackEnded = null
         onSkipNext = null
         onSkipPrev = null
+        onPlaybackFailed = null
         onQueueChanged = null
         onCrossfadeAdvance = null
         cancelCrossfadeCmd = null
@@ -821,6 +844,7 @@ class PlaybackService : MediaSessionService() {
         queue = emptyList()
         queueIndex = 0
         EqualizerManager.release()
+        abandonServiceAudioFocus()
         mediaSession?.release()
         runCatching { playerA.release() }
         runCatching { playerB.release() }

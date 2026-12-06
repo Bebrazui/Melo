@@ -130,6 +130,7 @@ class MainActivity : ComponentActivity() {
 
     private fun playResolved(track: ResolvedTrack) {
         PlaybackService.currentAudioStreamUrl = track.audioUrl
+        PlaybackService.setAltAudioStreams(track.altAudioUrls)
         val player = controller ?: return
         val rawArtist = track.artist?.takeIf { it.isNotBlank() }
         val cleanArtist = rawArtist?.let { com.melo.music.extractor.cleanArtistName(it) }

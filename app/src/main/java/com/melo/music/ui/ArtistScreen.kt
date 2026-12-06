@@ -176,6 +176,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -248,6 +249,7 @@ import com.melo.music.playlists.PlaylistManager
 import com.melo.music.ui.theme.Motion
 import com.melo.music.ui.theme.ShapeCache
 import com.melo.music.ui.theme.pressScale
+import com.melo.music.ui.theme.m3ePress
 import com.melo.music.ui.theme.carouselCenterItemEffect
 import com.melo.music.ui.theme.carouselCenterGridItemEffect
 import com.melo.music.ui.theme.verticalScrollEdgeItemEffect
@@ -336,8 +338,8 @@ internal fun ArtistScreen(
         }
     }
 
-    val subVersion = com.melo.music.artists.ArtistSubscriptionManager.version
-    val isSubscribed = remember(artist.url, artist.title, subVersion) {
+    val subscriptions by com.melo.music.artists.ArtistSubscriptionManager.subscriptionsFlow.collectAsState()
+    val isSubscribed = remember(artist.url, artist.title, subscriptions) {
         com.melo.music.artists.ArtistSubscriptionManager.isSubscribed(artist)
     }
 
@@ -406,6 +408,7 @@ internal fun ArtistScreen(
                             .align(Alignment.TopStart)
                             .padding(top = 14.dp, start = 16.dp)
                             .size(44.dp)
+                            .m3ePress(pressedScale = 0.88f, defaultRadius = 22.dp, pressedRadius = 12.dp)
                             .clip(CircleShape)
                             .clickable(onClick = onClose),
                     ) {
@@ -424,24 +427,17 @@ internal fun ArtistScreen(
                             .align(Alignment.BottomStart)
                             .padding(horizontal = 20.dp, vertical = 14.dp),
                     ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = Color.White.copy(alpha = 0.12f),
-                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
-                            ) {
-                                SourceBadge(artist.source, Modifier.size(13.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text(
-                                    text = "АРТИСТ · ${sourceLabel(artist.source).uppercase()}",
-                                    style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.8.sp),
-                                    fontWeight = FontWeight.Bold,
-                                    color = white.copy(alpha = 0.90f),
-                                )
-                            }
+                            SourceBadge(artist.source, Modifier.size(14.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = sourceLabel(artist.source),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = white.copy(alpha = 0.85f),
+                            )
                         }
 
                         Spacer(Modifier.height(8.dp))
@@ -483,6 +479,7 @@ internal fun ArtistScreen(
                                 shadowElevation = 6.dp,
                                 modifier = Modifier
                                     .height(52.dp)
+                                    .m3ePress(pressedScale = 0.92f, defaultRadius = 26.dp, pressedRadius = 12.dp)
                                     .clip(RoundedCornerShape(26.dp))
                                     .clickable(enabled = tracks.isNotEmpty()) { onPlay(tracks, 0) },
                             ) {
@@ -512,6 +509,7 @@ internal fun ArtistScreen(
                                 border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
                                 modifier = Modifier
                                     .size(52.dp)
+                                    .m3ePress(pressedScale = 0.88f, defaultRadius = 26.dp, pressedRadius = 14.dp)
                                     .clip(CircleShape)
                                     .clickable(enabled = tracks.isNotEmpty()) { onShuffle(tracks) },
                             ) {
@@ -531,6 +529,7 @@ internal fun ArtistScreen(
                                 border = BorderStroke(1.dp, if (isSubscribed) animatedAccent.copy(alpha = 0.7f) else Color.White.copy(alpha = 0.18f)),
                                 modifier = Modifier
                                     .height(52.dp)
+                                    .m3ePress(pressedScale = 0.92f, defaultRadius = 26.dp, pressedRadius = 12.dp)
                                     .clip(RoundedCornerShape(26.dp))
                                     .clickable {
                                         ClickFeedback.play()

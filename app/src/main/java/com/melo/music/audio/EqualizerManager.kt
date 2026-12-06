@@ -132,20 +132,9 @@ object EqualizerManager {
             loudness = null
         }
 
-        // ── Пространственный звук (3D Spatial Virtualizer) ──
-        try {
-            val virt = Virtualizer(0, audioSessionId)
-            val spatialEnabled = prefs?.getBoolean(KEY_SPATIAL, false) ?: false
-            val strength = prefs?.getInt(KEY_SPATIAL_STRENGTH, 850) ?: 850
-            if (virt.strengthSupported) {
-                virt.setStrength(strength.toShort())
-            }
-            virt.enabled = spatialEnabled
-            virtualizer = virt
-        } catch (e: Exception) {
-            com.melo.music.util.FileLog.w("EqualizerManager", "Virtualizer attach failed: ${e.message}")
-            virtualizer = null
-        }
+        // ── Системный Virtualizer отключен: пространственный звук целиком считает MeloDspAudioProcessor ──
+        virtualizer?.release()
+        virtualizer = null
 
         // ── Прямая реверберация (Insert PresetReverb на сессии) ──
         try {

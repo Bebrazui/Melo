@@ -41,6 +41,8 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import com.melo.desktop.ui.theme.pressScale
+import com.melo.desktop.ui.theme.m3ePress
+import com.melo.desktop.ui.theme.m3eSpring
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -305,10 +307,7 @@ fun NowPlayingContent(
             isNextPressed -> 0.92f
             else -> prevBounceAnim.value
         },
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMediumLow,
-        ),
+        animationSpec = m3eSpring(),
         label = "prevScaleX",
     )
 
@@ -319,10 +318,7 @@ fun NowPlayingContent(
             isNextPressed -> 0.80f
             else -> playBounceAnim.value
         },
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMediumLow,
-        ),
+        animationSpec = m3eSpring(),
         label = "playScaleX",
     )
 
@@ -333,16 +329,25 @@ fun NowPlayingContent(
             isPrevPressed -> 0.92f
             else -> nextBounceAnim.value
         },
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMediumLow,
-        ),
+        animationSpec = m3eSpring(),
         label = "nextScaleX",
     )
 
-    val prevCornerRadius by animateFloatAsState(if (isPrevPressed) 18f else 32f, label = "prevCornerRadius")
-    val playCornerRadius by animateFloatAsState(if (isPlayPressed) 16f else 26f, label = "playCornerRadius")
-    val nextCornerRadius by animateFloatAsState(if (isNextPressed) 18f else 32f, label = "nextCornerRadius")
+    val prevCornerRadius by animateFloatAsState(
+        targetValue = if (isPrevPressed) 14f else 32f,
+        animationSpec = m3eSpring(),
+        label = "prevCornerRadius",
+    )
+    val playCornerRadius by animateFloatAsState(
+        targetValue = if (isPlayPressed) 12f else 26f,
+        animationSpec = m3eSpring(),
+        label = "playCornerRadius",
+    )
+    val nextCornerRadius by animateFloatAsState(
+        targetValue = if (isNextPressed) 14f else 32f,
+        animationSpec = m3eSpring(),
+        label = "nextCornerRadius",
+    )
 
     val animScope = rememberCoroutineScope()
 

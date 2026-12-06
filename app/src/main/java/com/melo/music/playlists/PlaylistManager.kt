@@ -11,6 +11,9 @@ import com.melo.music.extractor.TrackItem
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
@@ -43,6 +46,12 @@ object PlaylistManager {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val inMemoryPlaylists = CopyOnWriteArrayList<Playlist>()
+    private val _playlistsFlow = MutableStateFlow<List<Playlist>>(emptyList())
+    val playlistsFlow: StateFlow<List<Playlist>> = _playlistsFlow.asStateFlow()
+
+    private fun emitPlaylists() {
+        _playlistsFlow.value = inMemoryPlaylists.toList()
+    }
 
     @Volatile
     private var initialized = false
@@ -87,6 +96,7 @@ object PlaylistManager {
             }
             inMemoryPlaylists.clear()
             inMemoryPlaylists.addAll(fromDb)
+            emitPlaylists()
         }
         initialized = true
     }
@@ -100,6 +110,7 @@ object PlaylistManager {
             tracks = emptyList(),
         )
         inMemoryPlaylists.add(playlist)
+        emitPlaylists()
         saveDb(playlist)
         com.melo.music.sync.LibrarySync.onPlaylistsChanged()
         return playlist
@@ -107,6 +118,7 @@ object PlaylistManager {
 
     fun delete(id: String) {
         inMemoryPlaylists.removeAll { it.id == id }
+        emitPlaylists()
         scope.launch {
             database?.playlistDao()?.deleteById(id)
         }
@@ -117,6 +129,7 @@ object PlaylistManager {
     fun replaceAll(list: List<Playlist>) {
         inMemoryPlaylists.clear()
         inMemoryPlaylists.addAll(list)
+        emitPlaylists()
         scope.launch {
             val dao = database?.playlistDao() ?: return@launch
             dao.clearAll()
@@ -136,6 +149,7 @@ object PlaylistManager {
         if (idx < 0) return
         val updated = inMemoryPlaylists[idx].copy(isPublic = value)
         inMemoryPlaylists[idx] = updated
+        emitPlaylists()
         saveDb(updated)
         com.melo.music.sync.LibrarySync.onPlaylistsChanged()
     }
@@ -155,6 +169,7 @@ object PlaylistManager {
 
         val updated = pl.copy(tracks = pl.tracks + track)
         inMemoryPlaylists[idx] = updated
+        emitPlaylists()
         saveDb(updated)
         com.melo.music.sync.LibrarySync.onPlaylistsChanged()
         appContext?.let { ctx -> Extractor.prefetch(ctx, track.url) }
@@ -167,6 +182,7 @@ object PlaylistManager {
         val pl = inMemoryPlaylists[idx]
         val updated = pl.copy(tracks = pl.tracks.filterNot { it.url == trackUrl })
         inMemoryPlaylists[idx] = updated
+        emitPlaylists()
         saveDb(updated)
         com.melo.music.sync.LibrarySync.onPlaylistsChanged()
     }

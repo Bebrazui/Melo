@@ -175,6 +175,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -247,6 +248,8 @@ import com.melo.music.playlists.PlaylistManager
 import com.melo.music.ui.theme.Motion
 import com.melo.music.ui.theme.ShapeCache
 import com.melo.music.ui.theme.pressScale
+import com.melo.music.ui.theme.m3ePress
+import com.melo.music.ui.theme.m3eCookiePress
 import com.melo.music.ui.theme.carouselCenterItemEffect
 import com.melo.music.ui.theme.carouselCenterGridItemEffect
 import com.melo.music.ui.theme.verticalScrollEdgeItemEffect
@@ -295,6 +298,8 @@ internal fun SeaCard(
     val isDark = cs.background.luminance() < 0.5f
     val outerShape = remember { CookieShape(8, 0.11f) }
     val btnShape = remember { CookieShape(8, 0.16f) }
+    val btnPressedShape = remember { RoundedCornerShape(12.dp) }
+    val playPressedShape = remember { RoundedCornerShape(14.dp) }
     val innerColor = if (isDark) {
         lerp(cs.secondaryContainer, Color.Black, 0.25f)
     } else {
@@ -356,16 +361,27 @@ internal fun SeaCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(if (isLandscape) 6.dp else 10.dp),
                 ) {
-                    // Лайк
+                    // Лайк (лепесток -> плавно морфирует в скругленный квадрат при зажатии)
+                    val likeSource = remember { MutableInteractionSource() }
                     Box(
                         modifier = Modifier
                             .size(if (isLandscape) 36.dp else 46.dp)
-                            .clip(btnShape)
+                            .m3eCookiePress(
+                                petals = 8,
+                                amp = 0.16f,
+                                cornerRadiusDp = 12.dp,
+                                pressedScale = 0.88f,
+                                interactionSource = likeSource,
+                            )
                             .background(sideBtnBg)
-                            .clickable(onClick = {
-                                ClickFeedback.play()
-                                onLike()
-                            }),
+                            .clickable(
+                                interactionSource = likeSource,
+                                indication = ripple(bounded = true),
+                                onClick = {
+                                    ClickFeedback.play()
+                                    onLike()
+                                },
+                            ),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
@@ -375,16 +391,28 @@ internal fun SeaCard(
                             modifier = Modifier.size(if (isLandscape) 16.dp else 20.dp),
                         )
                     }
-                    // Плей/пауза
+                    // Плей/пауза (лепесток -> плавно морфирует в скругленный квадрат при зажатии)
+                    val playSource = remember { MutableInteractionSource() }
                     Box(
                         modifier = Modifier
                             .size(if (isLandscape) 44.dp else 58.dp)
-                            .clip(btnShape)
+                            .m3eCookiePress(
+                                petals = 8,
+                                amp = 0.16f,
+                                cornerRadiusDp = 14.dp,
+                                pressedScale = 0.88f,
+                                interactionSource = playSource,
+                            )
                             .background(cs.primary)
-                            .clickable(enabled = !loading, onClick = {
-                                ClickFeedback.play()
-                                onPlayPause()
-                            }),
+                            .clickable(
+                                enabled = !loading,
+                                interactionSource = playSource,
+                                indication = ripple(bounded = true),
+                                onClick = {
+                                    ClickFeedback.play()
+                                    onPlayPause()
+                                },
+                            ),
                         contentAlignment = Alignment.Center,
                     ) {
                         androidx.compose.animation.AnimatedVisibility(
@@ -410,16 +438,27 @@ internal fun SeaCard(
                             )
                         }
                     }
-                    // Следующий
+                    // Следующий (лепесток -> плавно морфирует в скругленный квадрат при зажатии)
+                    val nextSource = remember { MutableInteractionSource() }
                     Box(
                         modifier = Modifier
                             .size(if (isLandscape) 36.dp else 46.dp)
-                            .clip(btnShape)
+                            .m3eCookiePress(
+                                petals = 8,
+                                amp = 0.16f,
+                                cornerRadiusDp = 12.dp,
+                                pressedScale = 0.88f,
+                                interactionSource = nextSource,
+                            )
                             .background(sideBtnBg)
-                            .clickable(onClick = {
-                                ClickFeedback.play()
-                                onNext()
-                            }),
+                            .clickable(
+                                interactionSource = nextSource,
+                                indication = ripple(bounded = true),
+                                onClick = {
+                                    ClickFeedback.play()
+                                    onNext()
+                                },
+                            ),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
@@ -481,31 +520,20 @@ internal fun HomeFeed(
     onOpenArtist: (TrackItem) -> Unit = {},
     topInset: androidx.compose.ui.unit.Dp = 0.dp,
     bottomInset: androidx.compose.ui.unit.Dp = 0.dp,
+    homeViewModel: HomeViewModel = androidx.lifecycle.viewmodel.compose.viewModel(),
 ) {
     val recTracks = recommendations.filter { it.kind == ItemKind.TRACK }.distinctBy { it.url }
 
-    // Персонализированные полки из Taste Profile (с мгновенным кэшем при смене табов).
-    var personalizedShelves by remember {
-        mutableStateOf(Recommender.cachedShelves)
-    }
-    var quickPicks by remember {
-        mutableStateOf(Recommender.cachedQuickPicks)
-    }
+    val personalizedShelves by homeViewModel.personalizedShelves.collectAsState()
+    val quickPicks by homeViewModel.quickPicks.collectAsState()
+    val shelvesLoading by homeViewModel.shelvesLoading.collectAsState()
+    val quickPicksLoading by homeViewModel.quickPicksLoading.collectAsState()
+    val shelfCache = homeViewModel.shelfCache
 
     LaunchedEffect(history.size, recommendations.size) {
-        if (personalizedShelves.isEmpty()) {
-            personalizedShelves = Recommender.generatePersonalizedShelves(onLoadShelf, onRelatedTracks)
-        }
-        if (quickPicks.isEmpty()) {
-            quickPicks = Recommender.generateQuickPicks(fallbackTracks = recTracks, related = onRelatedTracks)
-        }
+        homeViewModel.ensureLoaded(recTracks, onLoadShelf, onRelatedTracks)
     }
-
-    // Кэш полок живёт здесь (LazyColumn не уничтожается при скролле),
-    // поэтому возврат к полке не перезапрашивает её.
-    val shelfCache = remember { mutableStateMapOf<String, List<TrackItem>>() }
-    val subVersion = com.melo.music.artists.ArtistSubscriptionManager.version
-    val subscriptions = remember(subVersion) { com.melo.music.artists.ArtistSubscriptionManager.getAll() }
+    val subscriptions by com.melo.music.artists.ArtistSubscriptionManager.subscriptionsFlow.collectAsState()
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().bouncyOverscroll(),
@@ -597,101 +625,109 @@ internal fun HomeFeed(
         }
 
         val displayedQuickPicks = if (quickPicks.isNotEmpty()) quickPicks else recTracks.take(12)
-        if (displayedQuickPicks.isNotEmpty()) {
+        val quickLoading = (quickPicksLoading || loading) && displayedQuickPicks.isEmpty()
+        if (quickLoading || displayedQuickPicks.isNotEmpty()) {
             item(key = "home_quick_title") { SectionTitle("Быстрый выбор") }
             item(key = "home_quick_grid") {
                 QuickPickGrid(
-                    displayedQuickPicks, loading && displayedQuickPicks.isEmpty(), nowPlayingUrl, isPlaying, resolvingUrl,
+                    displayedQuickPicks, quickLoading, nowPlayingUrl, isPlaying, resolvingUrl,
                     onPlay, onTrackLongClick,
                 )
             }
         }
 
-        // Персонализированные полки.
-        if (personalizedShelves.isNotEmpty()) {
-            personalizedShelves.forEachIndexed { idx, (title, tracks) ->
-                item(key = "pers_title_$idx") { SectionTitle(title) }
-                if (tracks.isEmpty()) {
-                    item(key = "pers_shelf_$idx") {
-                        HorizontalShelf(
-                            title.lowercase(), shelfCache, onLoadShelf, nowPlayingUrl, isPlaying,
-                            resolvingUrl, onPlay, onTrackLongClick, onPrefetch,
-                        )
+        // Персонализированные полки: фиксированные слоты с Crossfade, чтобы скелеты плавно переходили в карточки
+        val showShelfSkeletons = shelvesLoading && personalizedShelves.isEmpty()
+        if (showShelfSkeletons || personalizedShelves.isNotEmpty()) {
+            val slotCount = if (showShelfSkeletons) 2 else personalizedShelves.size
+            items(slotCount, key = { idx -> "pers_slot_$idx" }) { idx ->
+                val shelf = personalizedShelves.getOrNull(idx)
+                Crossfade(
+                    targetState = shelf,
+                    animationSpec = tween(320),
+                    label = "persSlotFade_$idx",
+                ) { loadedShelf ->
+                    if (loadedShelf == null) {
+                        Column {
+                            SectionTitleSkeleton()
+                            ShelfSkeletonRow()
+                        }
+                    } else {
+                        val (title, tracks) = loadedShelf
+                        Column {
+                            SectionTitle(title)
+                            if (tracks.isEmpty()) {
+                                HorizontalShelf(
+                                    title.lowercase(), shelfCache, onLoadShelf, nowPlayingUrl, isPlaying,
+                                    resolvingUrl, onPlay, onTrackLongClick, onPrefetch,
+                                )
+                            } else {
+                                val persRowState = rememberLazyListState()
+                                LazyRow(
+                                    state = persRowState,
+                                    modifier = Modifier.bouncyHorizontalOverscroll(),
+                                    contentPadding = PaddingValues(horizontal = 16.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    itemsIndexed(tracks, key = { itemIdx, t -> "pers_${idx}_${itemIdx}_${t.url}" }) { index, t ->
+                                        ShelfCard(
+                                            item = t,
+                                            playing = nowPlayingUrl == t.url && isPlaying,
+                                            resolving = resolvingUrl == t.url,
+                                            onClick = { onPlay(tracks, index) },
+                                            onLongClick = { onTrackLongClick(t) },
+                                            modifier = Modifier.carouselCenterItemEffect(persRowState, index),
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
-                } else {
-                    item(key = "pers_shelf_$idx") {
-                        val persRowState = rememberLazyListState()
-                        LazyRow(
-                            state = persRowState,
-                            modifier = Modifier.bouncyHorizontalOverscroll(),
-                            contentPadding = PaddingValues(horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            itemsIndexed(tracks, key = { itemIdx, t -> "pers_${idx}_${itemIdx}_${t.url}" }) { index, t ->
-                                ShelfCard(
+                }
+            }
+        }
+
+        item(key = "rec_title") { SectionTitle("Рекомендуем") }
+        item(key = "rec_initial_slot") {
+            Crossfade(
+                targetState = loading && recTracks.isEmpty(),
+                animationSpec = tween(320),
+                label = "recInitialFade",
+            ) { isRecLoading ->
+                Column {
+                    if (isRecLoading) {
+                        repeat(4) {
+                            Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 5.dp)) {
+                                TrackCardSkeleton()
+                            }
+                        }
+                    } else {
+                        recTracks.take(4).forEachIndexed { index, t ->
+                            Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 5.dp)) {
+                                TrackCard(
                                     item = t,
-                                    playing = nowPlayingUrl == t.url && isPlaying,
                                     resolving = resolvingUrl == t.url,
-                                    onClick = { onPlay(tracks, index) },
+                                    playing = nowPlayingUrl == t.url && isPlaying,
+                                    onClick = { onPlay(recTracks, index) },
                                     onLongClick = { onTrackLongClick(t) },
-                                    modifier = Modifier.carouselCenterItemEffect(persRowState, index),
                                 )
                             }
                         }
                     }
                 }
             }
-        } else {
-            // Fallback
-            item(key = "fb_title_1") { SectionTitle("Новинки") }
-            item(key = "fb_shelf_1") {
-                HorizontalShelf(
-                    "новинки музыки 2026", shelfCache, onLoadShelf, nowPlayingUrl, isPlaying,
-                    resolvingUrl, onPlay, onTrackLongClick, onPrefetch,
-                )
-            }
-
-            item(key = "fb_title_2") { SectionTitle("Электроника") }
-            item(key = "fb_shelf_2") {
-                HorizontalShelf(
-                    "electronic synthwave chill", shelfCache, onLoadShelf, nowPlayingUrl, isPlaying,
-                    resolvingUrl, onPlay, onTrackLongClick, onPrefetch,
-                )
-            }
-
-            item(key = "fb_title_3") { SectionTitle("Рок и Альтернатива") }
-            item(key = "fb_shelf_3") {
-                HorizontalShelf(
-                    "rock indie alternative", shelfCache, onLoadShelf, nowPlayingUrl, isPlaying,
-                    resolvingUrl, onPlay, onTrackLongClick, onPrefetch,
-                )
-            }
         }
-
-        item(key = "rec_title") { SectionTitle("Рекомендуем") }
-        if (loading) {
-            item(key = "rec_loading") {
-                Box(
-                    modifier = Modifier.fillMaxWidth().padding(24.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    androidx.compose.animation.AnimatedVisibility(
-                        visible = true,
-                        enter = fadeIn(tween(300)) + scaleIn(tween(300), initialScale = 0.7f),
-                        exit = fadeOut(tween(250)) + scaleOut(tween(250), targetScale = 0.7f),
-                    ) {
-                        LoadingIndicator(modifier = Modifier.size(44.dp))
-                    }
-                }
-            }
-        }
-        itemsIndexed(recTracks, key = { index, it -> "rec_${index}_${it.url}" }) { index, t ->
-            Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 5.dp)) {
+        itemsIndexed(recTracks.drop(4), key = { index, it -> "rec_${index + 4}_${it.url}" }) { index, t ->
+            Box(
+                modifier = Modifier
+                    .padding(horizontal = 16.dp, vertical = 5.dp)
+                    .animateItem(fadeInSpec = tween(280)),
+            ) {
                 TrackCard(
                     item = t,
                     resolving = resolvingUrl == t.url,
                     playing = nowPlayingUrl == t.url && isPlaying,
-                    onClick = { onPlay(recTracks, index) },
+                    onClick = { onPlay(recTracks, index + 4) },
                     onLongClick = { onTrackLongClick(t) },
                 )
             }
@@ -736,406 +772,6 @@ internal fun Greeting(onOpenAccount: () -> Unit) {
                 text = "Твоя музыка всегда с тобой",
                 style = if (isLandscape) MaterialTheme.typography.labelSmall else MaterialTheme.typography.bodySmall,
                 color = cs.onBackground.copy(alpha = 0.65f),
-            )
-        }
-    }
-}
-
-@Composable
-internal fun SectionTitle(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleLarge.copy(
-            fontSize = 22.sp,
-            letterSpacing = (-0.3).sp,
-        ),
-        fontWeight = FontWeight.ExtraBold,
-        color = MaterialTheme.colorScheme.onBackground,
-        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 12.dp),
-    )
-}
-
-@Composable
-internal fun QuickPickGrid(
-    tracks: List<TrackItem>,
-    loading: Boolean,
-    nowPlayingUrl: String?,
-    isPlaying: Boolean,
-    resolvingUrl: String?,
-    onPlay: (List<TrackItem>, Int) -> Unit,
-    onLongClick: (TrackItem) -> Unit,
-) {
-    if (loading) {
-        Box(
-            modifier = Modifier.fillMaxWidth().height(148.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            androidx.compose.animation.AnimatedVisibility(
-                visible = true,
-                enter = fadeIn(tween(300)) + scaleIn(tween(300), initialScale = 0.7f),
-                exit = fadeOut(tween(250)) + scaleOut(tween(250), targetScale = 0.7f),
-            ) {
-                LoadingIndicator(modifier = Modifier.size(36.dp))
-            }
-        }
-        return
-    }
-    if (tracks.isEmpty()) return
-    val cs = MaterialTheme.colorScheme
-    val isDark = cs.background.luminance() < 0.5f
-    val qpBg = if (isDark) cs.surfaceContainer else cs.surfaceContainerHigh
-    val grid = tracks.distinctBy { it.url }.take(12)
-    val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
-    LazyHorizontalGrid(
-        rows = GridCells.Fixed(2),
-        state = gridState,
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(156.dp)
-            .bouncyHorizontalOverscroll(),
-        contentPadding = PaddingValues(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        items(grid.size, key = { "qp_" + grid[it].url }) { index ->
-            val t = grid[index]
-            Row(
-                modifier = Modifier
-                    .carouselCenterGridItemEffect(gridState, index)
-                    .width(268.dp)
-                    .clip(RoundedCornerShape(20.dp))
-                    .combinedClickable(
-                        onClick = { onPlay(grid, index) },
-                        onLongClick = { onLongClick(t) },
-                    )
-                    .background(qpBg)
-                    .padding(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Artwork(
-                    url = t.thumbnailUrl,
-                    modifier = Modifier.size(52.dp).clip(RoundedCornerShape(14.dp)),
-                )
-                Spacer(Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        t.title,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = cs.onSurface,
-                        maxLines = 1,
-                    )
-                    t.uploader?.let {
-                        Text(
-                            it,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = cs.onSurfaceVariant,
-                            maxLines = 1,
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-internal fun HorizontalShelf(
-    seed: String,
-    shelfCache: androidx.compose.runtime.snapshots.SnapshotStateMap<String, List<TrackItem>>,
-    onLoadShelf: suspend (String) -> List<TrackItem>,
-    nowPlayingUrl: String?,
-    isPlaying: Boolean,
-    resolvingUrl: String?,
-    onPlay: (List<TrackItem>, Int) -> Unit,
-    onLongClick: (TrackItem) -> Unit,
-    onPrefetch: (String) -> Unit,
-) {
-    // Грузим один раз на сессию; данные живут в shelfCache (переживают скролл).
-    LaunchedEffect(seed) {
-        if (shelfCache[seed] == null) {
-            val result = runCatching { onLoadShelf(seed) }.getOrDefault(emptyList())
-            shelfCache[seed] = result.distinctBy { it.url }
-        }
-    }
-    val tracks = shelfCache[seed]
-
-    if (tracks == null) {
-        Box(
-            modifier = Modifier.fillMaxWidth().height(208.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            androidx.compose.animation.AnimatedVisibility(
-                visible = true,
-                enter = fadeIn(tween(300)) + scaleIn(tween(300), initialScale = 0.7f),
-                exit = fadeOut(tween(250)) + scaleOut(tween(250), targetScale = 0.7f),
-            ) {
-                LoadingIndicator(modifier = Modifier.size(36.dp))
-            }
-        }
-        return
-    }
-    if (tracks.isEmpty()) return
-
-    val shelfRowState = rememberLazyListState()
-    LazyRow(
-        state = shelfRowState,
-        modifier = Modifier.bouncyHorizontalOverscroll(),
-        contentPadding = PaddingValues(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        itemsIndexed(tracks, key = { _, t -> t.url }) { index, t ->
-            ShelfCard(
-                item = t,
-                playing = nowPlayingUrl == t.url && isPlaying,
-                resolving = resolvingUrl == t.url,
-                onClick = { onPlay(tracks, tracks.indexOf(t)) },
-                onLongClick = { onLongClick(t) },
-                modifier = Modifier.carouselCenterItemEffect(shelfRowState, index),
-            )
-        }
-    }
-}
-
-@Composable
-internal fun ShelfCard(
-    item: TrackItem,
-    playing: Boolean,
-    resolving: Boolean,
-    onClick: () -> Unit,
-    onLongClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val pressSource = remember { MutableInteractionSource() }
-    Column(
-        modifier = modifier
-            .width(150.dp)
-            .pressScale(pressedScale = 0.95f, interactionSource = pressSource)
-            .combinedClickable(
-                interactionSource = pressSource,
-                indication = ripple(),
-                onClick = onClick,
-                onLongClick = onLongClick,
-            ),
-    ) {
-        Box(
-            modifier = Modifier.size(150.dp).clip(ShapeCache.smooth16),
-            contentAlignment = Alignment.Center,
-        ) {
-            Artwork(url = item.thumbnailUrl, modifier = Modifier.fillMaxSize())
-            if (resolving) {
-                Box(
-                    modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.4f)),
-                    contentAlignment = Alignment.Center,
-                ) { LoadingIndicator(color = Color.White, modifier = Modifier.size(28.dp)) }
-            } else if (playing) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(6.dp)
-                        .size(26.dp)
-                        .background(Color.Black.copy(alpha = 0.5f), CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        Icons.Rounded.MusicNote,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(16.dp),
-                    )
-                }
-            }
-        }
-        Spacer(Modifier.height(6.dp))
-        Text(
-            item.title,
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-        )
-        item.uploader?.let {
-            Text(
-                it,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-            )
-        }
-    }
-}
-
-@Composable
-internal fun TrackCard(
-    item: TrackItem,
-    resolving: Boolean,
-    playing: Boolean,
-    onClick: () -> Unit,
-    onLongClick: (() -> Unit)? = null,
-    containerColor: Color? = null,
-) {
-    // Контент-цвет под подложку: на тёмной карточке — белый.
-    val onColor = if (containerColor != null && containerColor.luminance() < 0.5f) {
-        Color.White
-    } else {
-        MaterialTheme.colorScheme.onSurface
-    }
-    val subColor = if (containerColor != null && containerColor.luminance() < 0.5f) {
-        Color.White.copy(alpha = 0.7f)
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    }
-    val pressSource = remember { MutableInteractionSource() }
-    ElevatedCard(
-        shape = ShapeCache.smooth20,
-        colors = if (containerColor != null) {
-            androidx.compose.material3.CardDefaults.elevatedCardColors(
-                containerColor = containerColor,
-                contentColor = onColor,
-            )
-        } else {
-            androidx.compose.material3.CardDefaults.elevatedCardColors()
-        },
-        modifier = Modifier
-            .fillMaxWidth()
-            .verticalScrollEdgeItemEffect()
-            .pressScale(interactionSource = pressSource)
-            .combinedClickable(
-                interactionSource = pressSource,
-                indication = ripple(),
-                onClick = onClick,
-                onLongClick = onLongClick,
-            ),
-    ) {
-        Row(
-            modifier = Modifier.padding(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Artwork(
-                url = item.thumbnailUrl,
-                modifier = Modifier
-                    .size(56.dp)
-                    .clip(if (item.kind == ItemKind.ARTIST) CircleShape else ShapeCache.smooth12),
-            )
-            Spacer(Modifier.width(14.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = item.cleanTitle,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = onColor,
-                    maxLines = 2,
-                )
-                val subtitle = listOfNotNull(
-                    item.cleanUploader,
-                    formatDuration(item.durationSeconds),
-                ).joinToString(" · ")
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    // Флаг офлайн: трек скачан и играет с диска.
-                    val offline = com.melo.music.offline.OfflineManager.version.let {
-                        com.melo.music.offline.OfflineManager.isOffline(item.url)
-                    }
-                    if (offline) {
-                        Icon(
-                            imageVector = Icons.Rounded.DownloadForOffline,
-                            contentDescription = "Офлайн",
-                            tint = Color(0xFF35C759),
-                            modifier = Modifier.size(15.dp),
-                        )
-                        Spacer(Modifier.width(6.dp))
-                    }
-                    SourceBadge(item.source, Modifier.size(14.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = subtitle.ifBlank { sourceLabel(item.source) },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = subColor,
-                        maxLines = 1,
-                    )
-                }
-            }
-            Spacer(Modifier.width(8.dp))
-            val iconTint = if (containerColor != null && containerColor.luminance() < 0.5f) {
-                Color.White
-            } else {
-                MaterialTheme.colorScheme.primary
-            }
-            when {
-                item.kind == ItemKind.ARTIST -> Icon(
-                    imageVector = Icons.Rounded.Search,
-                    contentDescription = "Песни исполнителя",
-                    tint = iconTint,
-                    modifier = Modifier.padding(end = 6.dp),
-                )
-                resolving -> androidx.compose.animation.AnimatedVisibility(
-                    visible = true,
-                    enter = fadeIn(tween(250)) + scaleIn(tween(250), initialScale = 0.6f),
-                    exit = fadeOut(tween(200)) + scaleOut(tween(200), targetScale = 0.6f),
-                ) {
-                    LoadingIndicator(
-                        modifier = Modifier.size(24.dp).padding(end = 4.dp),
-                        color = iconTint,
-                    )
-                }
-                else -> Icon(
-                    imageVector = if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                    contentDescription = null,
-                    tint = iconTint,
-                    modifier = Modifier.padding(end = 6.dp),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-internal fun ArtistCard(item: TrackItem, onClick: () -> Unit) {
-    val pressSource = remember { MutableInteractionSource() }
-    Surface(
-        shape = ShapeCache.smooth20,
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        tonalElevation = 2.dp,
-        modifier = Modifier
-            .fillMaxWidth()
-            .verticalScrollEdgeItemEffect()
-            .pressScale(interactionSource = pressSource)
-            .clickable(
-                interactionSource = pressSource,
-                indication = ripple(),
-                onClick = onClick,
-            ),
-    ) {
-        Row(
-            modifier = Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Artwork(
-                url = item.thumbnailUrl,
-                modifier = Modifier.size(64.dp).clip(CircleShape),
-            )
-            Spacer(Modifier.width(16.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = item.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    maxLines = 1,
-                )
-                Spacer(Modifier.height(3.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    SourceBadge(item.source, Modifier.size(14.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = "Исполнитель",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f),
-                    )
-                }
-            }
-            Icon(
-                Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                contentDescription = "Открыть",
-                tint = MaterialTheme.colorScheme.onSecondaryContainer,
             )
         }
     }

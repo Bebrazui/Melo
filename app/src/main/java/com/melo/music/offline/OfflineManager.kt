@@ -7,9 +7,9 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.setValue
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONObject
 import java.io.File
 
@@ -31,14 +31,14 @@ object OfflineManager {
     /** URI уже проверенных «хороших» файлов (кэш проб контейнера). */
     private val probed: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
-    /** Версия для реактивности Compose: меняется при скачивании/удалении. */
-    var version by mutableIntStateOf(0)
-        private set
+    private val _offlineFlow = MutableStateFlow<Map<String, Pair<String, String>>>(emptyMap())
+    val offlineFlow: StateFlow<Map<String, Pair<String, String>>> = _offlineFlow.asStateFlow()
 
     fun init(context: Context) {
         prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         appContext = context.applicationContext
         load()
+        _offlineFlow.value = HashMap(map)
     }
 
     fun isOffline(url: String): Boolean = map.containsKey(url)
@@ -52,14 +52,14 @@ object OfflineManager {
     fun add(url: String, localUri: String, title: String) {
         map[url] = localUri to title
         save()
-        version++
+        _offlineFlow.value = HashMap(map)
     }
 
     @Synchronized
     fun remove(url: String) {
         if (map.remove(url) != null) {
             save()
-            version++
+            _offlineFlow.value = HashMap(map)
         }
     }
 
@@ -130,6 +130,18 @@ object OfflineManager {
                 }
             }.getOrNull()
             if (mediaStoreUri != null) return mediaStoreUri
+
+            val dlCollection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+            val dlArgs = arrayOf(filename, "%${Environment.DIRECTORY_DOWNLOADS}/$MELO_DIR%")
+            val dlUri = runCatching {
+                context.contentResolver.query(dlCollection, projection, selection, dlArgs, null)?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        val id = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.Downloads._ID))
+                        ContentUris.withAppendedId(dlCollection, id).toString()
+                    } else null
+                }
+            }.getOrNull()
+            if (dlUri != null) return dlUri
         }
         val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), MELO_DIR)
         val file = File(dir, filename)

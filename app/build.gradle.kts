@@ -6,6 +6,7 @@ plugins {
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
+    id("app.cash.paparazzi")
 }
 
 // Данные подписи релиза держим вне репозитория (keystore.properties в .gitignore).
@@ -106,6 +107,7 @@ android {
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.activity.compose)
 
     implementation(platform(libs.androidx.compose.bom))
@@ -158,4 +160,7 @@ dependencies {
     implementation(libs.androidx.webkit)
 
     coreLibraryDesugaring(libs.desugar.jdk.libs)
+
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20231013")
 }

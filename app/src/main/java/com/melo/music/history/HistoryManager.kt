@@ -11,6 +11,9 @@ import com.melo.music.extractor.TrackItem
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
@@ -33,6 +36,8 @@ object HistoryManager {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val inMemoryRecent = CopyOnWriteArrayList<TrackItem>()
+    private val _historyFlow = MutableStateFlow<List<TrackItem>>(emptyList())
+    val historyFlow: StateFlow<List<TrackItem>> = _historyFlow.asStateFlow()
     private val inMemoryPlays = ConcurrentHashMap<String, Pair<Int, Long>>()
 
     @Volatile
@@ -75,6 +80,7 @@ object HistoryManager {
             val fromDb = dao.getRecent(CAP).map { it.toTrackItem() }
             inMemoryRecent.clear()
             inMemoryRecent.addAll(fromDb)
+            _historyFlow.value = inMemoryRecent.toList()
 
             val playsFromDb = dao.getAllPlayCounts()
             inMemoryPlays.clear()
@@ -95,6 +101,7 @@ object HistoryManager {
         while (inMemoryRecent.size > CAP) {
             inMemoryRecent.removeAt(inMemoryRecent.size - 1)
         }
+        _historyFlow.value = inMemoryRecent.toList()
 
         scope.launch {
             val dao = database?.historyDao() ?: return@launch
@@ -120,6 +127,21 @@ object HistoryManager {
     fun playCount(url: String): Int = inMemoryPlays[url]?.first ?: 0
 
     fun lastPlayedAt(url: String): Long = inMemoryPlays[url]?.second ?: 0L
+
+    fun getAllPlayCounts(): Map<String, Pair<Int, Long>> = HashMap(inMemoryPlays)
+
+    fun currentYear(): Int = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
+
+    fun getListeningSeconds(year: Int = currentYear()): Long =
+        prefs?.getLong("listening_seconds_$year", 0L) ?: 0L
+
+    fun addListeningSeconds(seconds: Long, year: Int = currentYear()) {
+        if (seconds <= 0L) return
+        val p = prefs ?: return
+        val key = "listening_seconds_$year"
+        val updated = p.getLong(key, 0L) + seconds
+        p.edit().putLong(key, updated).apply()
+    }
 
     private fun parseLegacyRecent(json: String): List<TrackItem> = runCatching {
         val arr = JSONArray(json)

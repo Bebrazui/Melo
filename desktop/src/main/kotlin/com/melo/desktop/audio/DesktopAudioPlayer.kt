@@ -27,6 +27,8 @@ object DesktopAudioPlayer {
     var mediaPlayer: MediaPlayer? = null
     private val scope = CoroutineScope(Dispatchers.IO + kotlinx.coroutines.SupervisorJob())
     private var progressJob: Job? = null
+    private var trackClickTimeMs: Long = 0L
+    private var loggedFirstSecond: Boolean = false
 
     var currentTrack by mutableStateOf<ResolvedTrack?>(null)
         private set
@@ -100,6 +102,8 @@ object DesktopAudioPlayer {
         durMs: Long = 210000L,
         vol: Float = 0.8f,
     ) {
+        trackClickTimeMs = System.currentTimeMillis()
+        loggedFirstSecond = false
         currentTrack = track
         isPlaying = playing
         currentPositionMs = posMs
@@ -122,7 +126,6 @@ object DesktopAudioPlayer {
             println("[DesktopAudioPlayer] Instant play from disk cache: ${cachedFile.name} (${cachedFile.length() / 1024} KB)")
             cachedFile.toURI().toString()
         } else if (track.audioUrl.startsWith("http://") || track.audioUrl.startsWith("https://")) {
-            AudioCacheManager.startBackgroundDownload(track.originalUrl, track.audioUrl)
             LocalStreamServer.proxyUrl(track.audioUrl, track.originalUrl)
         } else {
             File(track.audioUrl).toURI().toString()
@@ -137,6 +140,7 @@ object DesktopAudioPlayer {
                 mediaPlayer?.stop()
                 mediaPlayer?.dispose()
 
+                val tStart = System.currentTimeMillis()
                 val media = Media(playUrl)
                 val player = MediaPlayer(media)
                 mediaPlayer = player
@@ -161,6 +165,8 @@ object DesktopAudioPlayer {
                     isPlaying = true
                     isBuffering = false
                     startProgressTracker()
+                    val tReady = System.currentTimeMillis() - tStart
+                    println("[DesktopAudioPlayer] MediaPlayer READY in ${tReady}ms (total from click: ${System.currentTimeMillis() - trackClickTimeMs}ms)")
                 }
 
                 player.setOnEndOfMedia {
@@ -328,6 +334,12 @@ object DesktopAudioPlayer {
                                 val dur = player.media?.duration?.toMillis()?.toLong() ?: 0L
                                 if (dur > 0 && durationMs <= 0) durationMs = dur
                                 currentPositionMs = pos
+
+                                if (!loggedFirstSecond && pos >= 1000L && trackClickTimeMs > 0L) {
+                                    loggedFirstSecond = true
+                                    val elapsed = System.currentTimeMillis() - trackClickTimeMs
+                                    println("[DesktopAudioPlayer] TRACK REACHED 1 SECOND: ${elapsed}ms from click to 1.0s playback (${currentTrack?.title})")
+                                }
                             }
                         }
                     }

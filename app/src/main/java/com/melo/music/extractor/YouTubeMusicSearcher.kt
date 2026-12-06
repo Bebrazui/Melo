@@ -76,7 +76,7 @@ object YouTubeMusicSearcher {
         }
     }
 
-    private fun parseSearchResults(root: JSONObject): List<TrackItem> {
+    internal fun parseSearchResults(root: JSONObject): List<TrackItem> {
         val results = mutableListOf<TrackItem>()
         val seenUrls = mutableSetOf<String>()
 
@@ -176,7 +176,7 @@ object YouTubeMusicSearcher {
     }
 
     /** Парсинг строки musicResponsiveListItemRenderer. */
-    private fun parseListItem(item: JSONObject): TrackItem? {
+    internal fun parseListItem(item: JSONObject): TrackItem? {
         val playlistItemData = item.optJSONObject("playlistItemData")
         var videoId = playlistItemData?.optString("videoId")?.takeIf { it.isNotBlank() }
 
@@ -186,27 +186,50 @@ object YouTubeMusicSearcher {
         val col0 = flexColumns.optJSONObject(0)?.optJSONObject("musicResponsiveListItemFlexColumnRenderer")
         val title = extractText(col0?.optJSONObject("text")) ?: return null
 
-        // Если videoId не было в playlistItemData, смотрим watchEndpoint в первой колонке
+        // Смотрим навигацию самого элемента (строки)
+        val itemNav = item.optJSONObject("navigationEndpoint")
+        val itemBrowse = itemNav?.optJSONObject("browseEndpoint")
+        val itemPageType = itemBrowse?.optJSONObject("browseEndpointContextSupportedConfigs")
+            ?.optJSONObject("browseEndpointContextMusicConfig")
+            ?.optString("pageType")
+        val itemBrowseId = itemBrowse?.optString("browseId")?.takeIf { it.isNotBlank() }
+
+        // Если videoId не было в playlistItemData, смотрим watchEndpoint в первой колонке или в itemNav
         if (videoId.isNullOrBlank()) {
             videoId = col0?.optJSONObject("text")
                 ?.optJSONArray("runs")?.optJSONObject(0)
                 ?.optJSONObject("navigationEndpoint")
                 ?.optJSONObject("watchEndpoint")
                 ?.optString("videoId")?.takeIf { it.isNotBlank() }
+                ?: itemNav?.optJSONObject("watchEndpoint")?.optString("videoId")?.takeIf { it.isNotBlank() }
         }
 
-        // Вторая колонка: артист, длительность, тип
+        // Вторая колонка: тип («Исполнитель», «Альбом», «Сингл», «Композиция»), артист, длительность
         val col1 = flexColumns.optJSONObject(1)?.optJSONObject("musicResponsiveListItemFlexColumnRenderer")
         val runs = col1?.optJSONObject("text")?.optJSONArray("runs")
 
+        val firstRunText = runs?.optJSONObject(0)?.optString("text")?.trim()?.lowercase() ?: ""
+        val isArtistType = firstRunText == "исполнитель" || firstRunText == "artist"
+        val isAlbumType = firstRunText == "альбом" || firstRunText == "сингл" || firstRunText == "ep" ||
+            firstRunText == "album" || firstRunText == "single"
+
+        val isArtist = itemPageType == "MUSIC_PAGE_TYPE_ARTIST" || isArtistType
+        val isAlbum = itemPageType == "MUSIC_PAGE_TYPE_ALBUM" || isAlbumType
+
+        var browseId = itemBrowseId
+        if (browseId == null) {
+            val col0Browse = col0?.optJSONObject("text")
+                ?.optJSONArray("runs")?.optJSONObject(0)
+                ?.optJSONObject("navigationEndpoint")
+                ?.optJSONObject("browseEndpoint")?.optString("browseId")?.takeIf { it.isNotBlank() }
+            browseId = col0Browse
+        }
+
         var uploader: String? = null
-        var isArtist = false
-        var isAlbum = false
-        var browseId: String? = null
         var durationSeconds = 0L
 
         val typeDescriptors = setOf(
-            "композиция", "песня", "видео", "сингл", "альбом", "трек", "запись",
+            "композиция", "песня", "видео", "сингл", "альбом", "трек", "запись", "выпуск", "подкаст", "профиль",
             "song", "video", "track", "single", "album", "artist", "исполнитель"
         )
 
@@ -231,14 +254,6 @@ object YouTubeMusicSearcher {
                     uploader = text
                 }
 
-                if (pageType == "MUSIC_PAGE_TYPE_ARTIST" || (text.contains("Исполнитель", ignoreCase = true) || text.contains("Artist", ignoreCase = true))) {
-                    isArtist = true
-                    if (!bId.isNullOrBlank()) browseId = bId
-                } else if (pageType == "MUSIC_PAGE_TYPE_ALBUM" || (text.contains("Альбом", ignoreCase = true) || text.contains("Сингл", ignoreCase = true) || text.contains("Album", ignoreCase = true))) {
-                    isAlbum = true
-                    if (!bId.isNullOrBlank()) browseId = bId
-                }
-
                 if (text.matches(Regex("""\d+:\d+"""))) {
                     val parts = text.split(":")
                     if (parts.size == 2) {
@@ -249,7 +264,9 @@ object YouTubeMusicSearcher {
                     !text.contains("просмотр", ignoreCase = true) &&
                     !text.contains("воспроизведен", ignoreCase = true) &&
                     !text.contains("views", ignoreCase = true) &&
-                    !text.contains("plays", ignoreCase = true)
+                    !text.contains("plays", ignoreCase = true) &&
+                    !text.contains("подписчик", ignoreCase = true) &&
+                    !text.contains("слушател", ignoreCase = true)
                 ) {
                     uploader = text
                 }
