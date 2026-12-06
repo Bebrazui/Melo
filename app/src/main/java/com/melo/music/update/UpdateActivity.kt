@@ -77,6 +77,10 @@ import kotlinx.coroutines.delay
 
 class UpdateActivity : ComponentActivity() {
 
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(com.melo.music.util.LocaleHelper.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -110,7 +114,7 @@ fun UpdateScreen(
     val updateInfo = UpdateManager.availableUpdate
 
     var progress by remember { mutableFloatStateOf(0f) }
-    var statusText by remember { mutableStateOf("Подготовка к обновлению...") }
+    var statusText by remember { mutableStateOf(context.getString(com.melo.music.R.string.upd_preparing)) }
     var isDone by remember { mutableStateOf(false) }
     var hasError by remember { mutableStateOf(false) }
 
@@ -138,7 +142,7 @@ fun UpdateScreen(
                     if (UpdateManager.installApk(context, apk)) {
                         isDone = true
                         hasError = false
-                        statusText = "Установщик запущен!"
+                        statusText = context.getString(com.melo.music.R.string.upd_installer_launched)
                     }
                 }
             }
@@ -151,10 +155,10 @@ fun UpdateScreen(
 
     LaunchedEffect(Unit) {
         if (updateInfo == null) {
-            statusText = "Поиск свежих релизов..."
+            statusText = context.getString(com.melo.music.R.string.upd_searching_releases)
             val found = UpdateManager.checkForUpdates(context)
             if (found == null) {
-                statusText = "Обновлений не найдено"
+                statusText = context.getString(com.melo.music.R.string.upd_none_found)
                 delay(1200)
                 onCancel()
                 return@LaunchedEffect
@@ -173,10 +177,10 @@ fun UpdateScreen(
 
         if (success) {
             isDone = true
-            statusText = "Установщик запущен!"
+            statusText = context.getString(com.melo.music.R.string.upd_installer_launched)
         } else {
             hasError = true
-            statusText = UpdateManager.downloadStatusText ?: "Не удалось загрузить обновление"
+            statusText = UpdateManager.downloadStatusText ?: context.getString(com.melo.music.R.string.upd_download_failed)
         }
     }
 
@@ -279,7 +283,7 @@ fun UpdateScreen(
 
             // ── Заголовки и статус ──────────────────────────────────────
             Text(
-                text = "Обновление Melo",
+                text = androidx.compose.ui.res.stringResource(com.melo.music.R.string.upd_title),
                 style = MaterialTheme.typography.headlineMedium.copy(fontSize = 26.sp),
                 fontWeight = FontWeight.Black,
                 color = Color.White,
@@ -336,7 +340,7 @@ fun UpdateScreen(
                             )
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                "Что нового:",
+                                androidx.compose.ui.res.stringResource(com.melo.music.R.string.upd_whats_new),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White,
@@ -363,7 +367,7 @@ fun UpdateScreen(
                         shape = RoundedCornerShape(16.dp),
                         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.2f)),
                     ) {
-                        Text("Закрыть", color = Color.White)
+                        Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.action_close), color = Color.White)
                     }
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !UpdateManager.canInstallApk(context)) {
                         Button(
@@ -373,7 +377,7 @@ fun UpdateScreen(
                             shape = RoundedCornerShape(16.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = cs.primary),
                         ) {
-                            Text("Разрешить в настройках", color = cs.onPrimary)
+                            Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.action_allow_in_settings), color = cs.onPrimary)
                         }
                     } else {
                         Button(
@@ -383,7 +387,7 @@ fun UpdateScreen(
                                     if (UpdateManager.installApk(context, apk)) {
                                         isDone = true
                                         hasError = false
-                                        statusText = "Установщик запущен!"
+                                        statusText = context.getString(com.melo.music.R.string.upd_installer_launched)
                                     }
                                 } else {
                                     hasError = false
@@ -393,7 +397,7 @@ fun UpdateScreen(
                             shape = RoundedCornerShape(16.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = cs.primary),
                         ) {
-                            Text("Установить", color = cs.onPrimary)
+                            Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.action_install), color = cs.onPrimary)
                         }
                     }
                 }
@@ -404,7 +408,7 @@ fun UpdateScreen(
                         shape = RoundedCornerShape(16.dp),
                         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.2f)),
                     ) {
-                        Text("Закрыть", color = Color.White)
+                        Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.action_close), color = Color.White)
                     }
                     Button(
                         onClick = {
@@ -414,7 +418,7 @@ fun UpdateScreen(
                         shape = RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = cs.primary),
                     ) {
-                        Text("Открыть установщик", color = cs.onPrimary)
+                        Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.action_open_installer), color = cs.onPrimary)
                     }
                 }
             } else {
@@ -423,7 +427,7 @@ fun UpdateScreen(
                     shape = RoundedCornerShape(16.dp),
                     border = BorderStroke(1.dp, Color.White.copy(alpha = 0.15f)),
                 ) {
-                    Text("Отмена", color = Color.White.copy(alpha = 0.7f))
+                    Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.action_cancel), color = Color.White.copy(alpha = 0.7f))
                 }
             }
         }

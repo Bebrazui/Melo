@@ -105,14 +105,14 @@ fun TrackContextMenu(
                 ) {
                     Column(modifier = Modifier.padding(20.dp)) {
                     Text(
-                        "В плейлист",
+                        androidx.compose.ui.res.stringResource(com.melo.music.R.string.action_to_playlist),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                     )
                     Spacer(Modifier.height(14.dp))
                     if (playlists.isEmpty()) {
                         Text(
-                            "Нет плейлистов. Создай во вкладке «Аккаунт».",
+                            androidx.compose.ui.res.stringResource(com.melo.music.R.string.no_playlists_hint),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -126,7 +126,7 @@ fun TrackContextMenu(
                                         val added = PlaylistManager.addTrack(pl.id, item)
                                         Toast.makeText(
                                             context,
-                                            if (added) "Добавлено в «${pl.name}»" else "Уже в плейлисте",
+                                            if (added) context.getString(com.melo.music.R.string.added_to_playlist, pl.name) else context.getString(com.melo.music.R.string.already_in_playlist),
                                             Toast.LENGTH_SHORT,
                                         ).show()
                                         showPlaylistPicker = false
@@ -166,7 +166,7 @@ fun TrackContextMenu(
                                         maxLines = 1,
                                     )
                                     Text(
-                                        "${pl.tracks.size} треков",
+                                        androidx.compose.ui.res.stringResource(com.melo.music.R.string.tracks_count, pl.tracks.size),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -179,7 +179,7 @@ fun TrackContextMenu(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.End,
                     ) {
-                        TextButton(onClick = { showPlaylistPicker = false }) { Text("Закрыть") }
+                        TextButton(onClick = { showPlaylistPicker = false }) { Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.action_close)) }
                     }
                 }
             }
@@ -223,8 +223,8 @@ fun TrackContextMenu(
 
             ContextMenuItem(
                 icon = Icons.Rounded.CloudDownload,
-                label = "Скачать",
-                subtitle = "Лучшее качество + обложка",
+                label = androidx.compose.ui.res.stringResource(com.melo.music.R.string.action_download),
+                subtitle = androidx.compose.ui.res.stringResource(com.melo.music.R.string.download_subtitle),
                 onClick = {
                     onDismiss()
                     scope.launch(Dispatchers.IO) { downloadTrack(context, item) }
@@ -232,8 +232,8 @@ fun TrackContextMenu(
             )
             ContextMenuItem(
                 icon = Icons.Rounded.Share,
-                label = "Поделиться",
-                subtitle = "Ссылка на трек",
+                label = androidx.compose.ui.res.stringResource(com.melo.music.R.string.action_share),
+                subtitle = androidx.compose.ui.res.stringResource(com.melo.music.R.string.share_subtitle),
                 onClick = {
                     onDismiss()
                     shareTrack(context, item)
@@ -241,14 +241,14 @@ fun TrackContextMenu(
             )
             ContextMenuItem(
                 icon = Icons.Rounded.Info,
-                label = "Подробнее",
-                subtitle = "Просмотры, лайки, комментарии",
+                label = androidx.compose.ui.res.stringResource(com.melo.music.R.string.action_details),
+                subtitle = androidx.compose.ui.res.stringResource(com.melo.music.R.string.details_subtitle),
                 onClick = { showInfo = true },
             )
             ContextMenuItem(
                 icon = Icons.Rounded.Add,
-                label = "В плейлист",
-                subtitle = "Добавить в один из плейлистов",
+                label = androidx.compose.ui.res.stringResource(com.melo.music.R.string.action_to_playlist),
+                subtitle = androidx.compose.ui.res.stringResource(com.melo.music.R.string.to_playlist_subtitle),
                 onClick = { showPlaylistPicker = true },
             )
             Spacer(Modifier.height(24.dp))
@@ -305,11 +305,11 @@ private fun shareTrack(context: Context, item: TrackItem) {
     val text = buildString {
         append(item.title)
         if (!item.uploader.isNullOrBlank()) append(" — ").append(item.uploader)
-        append("\nСлушай в Melo: ${item.url}")
+        append(context.getString(com.melo.music.R.string.share_listen_in_melo, item.url))
     }
     val intent = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
         putExtra(Intent.EXTRA_TEXT, text)
     }
-    context.startActivity(Intent.createChooser(intent, "Поделиться треком"))
+    context.startActivity(Intent.createChooser(intent, context.getString(com.melo.music.R.string.share_track_chooser)))
 }

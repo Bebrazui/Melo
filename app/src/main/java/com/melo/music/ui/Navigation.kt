@@ -284,24 +284,26 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 
-internal enum class MeloTab(val label: String) {
-    Home("Главная"),
-    Favorite("Избранное"),
-    Map("Карта"),
-    Account("Аккаунт"),
+internal enum class MeloTab(@androidx.annotation.StringRes val labelRes: Int) {
+    Home(com.melo.music.R.string.nav_home),
+    Favorite(com.melo.music.R.string.nav_favorites),
+    Map(com.melo.music.R.string.nav_map),
+    Account(com.melo.music.R.string.nav_account),
+    ;
+
+    val label: String
+        get() = com.melo.music.MeloApp.str(labelRes)
 }
 
 @Composable
 internal fun MeloBottomNav(selected: MeloTab, onSelect: (MeloTab) -> Unit) {
     val cs = MaterialTheme.colorScheme
-    val tabs = remember {
-        listOf(
-            Triple(MeloTab.Home, Icons.Rounded.Home, MeloTab.Home.label),
-            Triple(MeloTab.Favorite, Icons.Rounded.Favorite, MeloTab.Favorite.label),
-            Triple(MeloTab.Map, Icons.Rounded.Map, MeloTab.Map.label),
-            Triple(MeloTab.Account, Icons.Rounded.AccountCircle, MeloTab.Account.label),
-        )
-    }
+    val tabs = listOf(
+        Triple(MeloTab.Home, Icons.Rounded.Home, MeloTab.Home.label),
+        Triple(MeloTab.Favorite, Icons.Rounded.Favorite, MeloTab.Favorite.label),
+        Triple(MeloTab.Map, Icons.Rounded.Map, MeloTab.Map.label),
+        Triple(MeloTab.Account, Icons.Rounded.AccountCircle, MeloTab.Account.label),
+    )
 
     val isDark = cs.background.luminance() < 0.5f
     val navBg = if (isDark) cs.surfaceContainer.copy(alpha = 0.95f) else cs.surfaceContainer.copy(alpha = 0.98f)
@@ -387,14 +389,12 @@ internal fun MeloNavRail(selected: MeloTab, onSelect: (MeloTab) -> Unit, modifie
     val navBg = if (isDark) cs.surfaceContainer.copy(alpha = 0.95f) else cs.surfaceContainer.copy(alpha = 0.98f)
     val navBorder = BorderStroke(1.dp, if (isDark) cs.outlineVariant.copy(alpha = 0.20f) else cs.outlineVariant.copy(alpha = 0.35f))
     val unselectedTint = cs.onSurfaceVariant
-    val tabs = remember {
-        listOf(
-            Triple(MeloTab.Home, Icons.Rounded.Home, MeloTab.Home.label),
-            Triple(MeloTab.Favorite, Icons.Rounded.Favorite, MeloTab.Favorite.label),
-            Triple(MeloTab.Map, Icons.Rounded.Map, MeloTab.Map.label),
-            Triple(MeloTab.Account, Icons.Rounded.AccountCircle, MeloTab.Account.label),
-        )
-    }
+    val tabs = listOf(
+        Triple(MeloTab.Home, Icons.Rounded.Home, MeloTab.Home.label),
+        Triple(MeloTab.Favorite, Icons.Rounded.Favorite, MeloTab.Favorite.label),
+        Triple(MeloTab.Map, Icons.Rounded.Map, MeloTab.Map.label),
+        Triple(MeloTab.Account, Icons.Rounded.AccountCircle, MeloTab.Account.label),
+    )
 
     Box(
         modifier = modifier

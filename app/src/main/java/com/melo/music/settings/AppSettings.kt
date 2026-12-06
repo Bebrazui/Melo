@@ -27,6 +27,8 @@ object AppSettings {
     private const val KEY_MORE_EFFECTS = "more_effects"
     private const val KEY_SOLID_BACKGROUND = "solid_background"
     private const val KEY_CROSSFADE_SEC = "crossfade_sec"
+    private const val KEY_APP_LANGUAGE = "app_language"
+    private const val KEY_LANGUAGE_CHOSEN = "language_chosen"
 
     private var prefs: SharedPreferences? = null
 
@@ -78,6 +80,14 @@ object AppSettings {
     var crossfadeSeconds by mutableIntStateOf(4)
         private set
 
+    /** Выбранный язык приложения: "system", "en" или "ru". */
+    var appLanguage by mutableStateOf("system")
+        private set
+
+    /** Выбрал ли пользователь язык при первом запуске. */
+    var hasChosenLanguage by mutableStateOf(false)
+        private set
+
     fun init(context: Context) {
         prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         karaoke = prefs?.getBoolean(KEY_KARAOKE, false) ?: false
@@ -93,6 +103,18 @@ object AppSettings {
         solidBackground = prefs?.getBoolean(KEY_SOLID_BACKGROUND, false) ?: false
         crossfadeSeconds = (prefs?.getInt(KEY_CROSSFADE_SEC, 4) ?: 4).coerceIn(0, 12)
         PlaybackService.crossfadeMs = crossfadeSeconds * 1000
+        appLanguage = prefs?.getString(KEY_APP_LANGUAGE, "system") ?: "system"
+        hasChosenLanguage = prefs?.getBoolean(KEY_LANGUAGE_CHOSEN, false) ?: false
+    }
+
+    fun updateAppLanguage(lang: String) {
+        appLanguage = lang
+        prefs?.edit()?.putString(KEY_APP_LANGUAGE, lang)?.apply()
+    }
+
+    fun setLanguageChosen(chosen: Boolean = true) {
+        hasChosenLanguage = chosen
+        prefs?.edit()?.putBoolean(KEY_LANGUAGE_CHOSEN, chosen)?.apply()
     }
 
     fun setSeenWelcome() {
@@ -202,11 +224,15 @@ object AppSettings {
 /** Набор встроенных иконок лаунчера. */
 enum class IconPreset(
     val id: String,
-    val label: String,
+    @androidx.annotation.StringRes val labelRes: Int,
     val componentName: String,
 ) {
-    DEFAULT("default", "Стандартная", "MainActivity"),
-    THORNS("thorns", "Колючка", "LauncherAliasThorns"),
-    INVERTED("inverted", "Инвертированный", "LauncherAliasInverted"),
-    IOS6("ios6", "iOS 6", "LauncherAliasIos6"),
+    DEFAULT("default", com.melo.music.R.string.icon_preset_default, "MainActivity"),
+    THORNS("thorns", com.melo.music.R.string.icon_preset_thorns, "LauncherAliasThorns"),
+    INVERTED("inverted", com.melo.music.R.string.icon_preset_inverted, "LauncherAliasInverted"),
+    IOS6("ios6", com.melo.music.R.string.icon_preset_ios6, "LauncherAliasIos6"),
+    ;
+
+    val label: String
+        get() = com.melo.music.MeloApp.str(labelRes)
 }

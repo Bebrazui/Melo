@@ -102,7 +102,7 @@ object TasteProfile {
 
         // 1) По топ-артистам пользователя: "$artist треки"
         for ((artist, _) in profile.topArtists.take(4)) {
-            seeds.add("$artist лучшие песни")
+            seeds.add(com.melo.music.MeloApp.str(com.melo.music.R.string.rec_seed_top_songs, artist))
         }
 
         // 2) По ключевым словам и сочетаниям пользователя

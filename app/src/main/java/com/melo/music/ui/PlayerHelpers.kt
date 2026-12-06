@@ -607,7 +607,7 @@ internal fun CopyrightBlockedBanner(
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Удалено правообладателем",
+                    text = androidx.compose.ui.res.stringResource(com.melo.music.R.string.copyright_removed_short),
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, fontSize = 14.sp),
                     color = cs.onErrorContainer,
                     maxLines = 1,
@@ -639,7 +639,7 @@ internal fun CopyrightBlockedBanner(
                 )
                 Spacer(Modifier.width(4.dp))
                 Text(
-                    text = "Похожее",
+                    text = androidx.compose.ui.res.stringResource(com.melo.music.R.string.similar_title),
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                 )
             }
@@ -649,7 +649,7 @@ internal fun CopyrightBlockedBanner(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Close,
-                    contentDescription = "Закрыть",
+                    contentDescription = androidx.compose.ui.res.stringResource(com.melo.music.R.string.action_close),
                     tint = Color.White.copy(alpha = 0.6f),
                     modifier = Modifier.size(18.dp),
                 )

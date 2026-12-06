@@ -333,14 +333,14 @@ internal fun SpeedVariantSheet(
     val noteShiftSeed = variant.noteShiftSeed
 
     val versionName = when {
-        noteShiftSeed != 0L -> "рандомизированную"
+        noteShiftSeed != 0L -> androidx.compose.ui.res.stringResource(com.melo.music.R.string.fx_version_randomized)
         crush > 0.01f -> "lo-fi"
         kotlin.math.abs(pitchSemi) > 0.01f -> "pitch"
-        speed < 1f && bassBoost -> "замедленную + bass"
-        speed > 1f && bassBoost -> "ускоренную + bass"
+        speed < 1f && bassBoost -> androidx.compose.ui.res.stringResource(com.melo.music.R.string.fx_version_slowed_bass)
+        speed > 1f && bassBoost -> androidx.compose.ui.res.stringResource(com.melo.music.R.string.fx_version_sped_up_bass)
         bassBoost -> "bass"
-        speed < 1f -> "замедленную"
-        else -> "кастомную"
+        speed < 1f -> androidx.compose.ui.res.stringResource(com.melo.music.R.string.fx_version_slowed)
+        else -> androidx.compose.ui.res.stringResource(com.melo.music.R.string.fx_version_custom)
     }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -353,7 +353,7 @@ internal fun SpeedVariantSheet(
                 .padding(bottom = 28.dp),
         ) {
             Text(
-                "Сохранить $versionName версию",
+                androidx.compose.ui.res.stringResource(com.melo.music.R.string.fx_save_version, versionName),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
             )
@@ -380,13 +380,13 @@ internal fun SpeedVariantSheet(
                     tint = MaterialTheme.colorScheme.primary,
                 )
                 Spacer(Modifier.width(14.dp))
-                Text("В избранное", style = MaterialTheme.typography.bodyLarge)
+                Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.action_to_favorites), style = MaterialTheme.typography.bodyLarge)
             }
 
             if (playlists.isNotEmpty()) {
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "В плейлист",
+                    androidx.compose.ui.res.stringResource(com.melo.music.R.string.action_to_playlist),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 8.dp, bottom = 4.dp),
@@ -432,10 +432,10 @@ internal fun QueueSheet(
     ) {
         Column(modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Очередь", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.queue_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
                 Text(
-                    "${tracks.size} треков",
+                    androidx.compose.ui.res.stringResource(com.melo.music.R.string.tracks_count, tracks.size),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -443,7 +443,7 @@ internal fun QueueSheet(
             Spacer(Modifier.height(12.dp))
             if (tracks.isEmpty()) {
                 Text(
-                    "Очередь пуста",
+                    androidx.compose.ui.res.stringResource(com.melo.music.R.string.queue_empty),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -502,7 +502,7 @@ internal fun QueueSheet(
                             ) {
                                 Icon(
                                     Icons.Rounded.KeyboardArrowUp,
-                                    contentDescription = "Вверх",
+                                    contentDescription = androidx.compose.ui.res.stringResource(com.melo.music.R.string.cd_move_up),
                                     modifier = Modifier.size(20.dp),
                                     tint = if (i > 0) MaterialTheme.colorScheme.onSurfaceVariant
                                     else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f),
@@ -515,7 +515,7 @@ internal fun QueueSheet(
                             ) {
                                 Icon(
                                     Icons.Rounded.KeyboardArrowDown,
-                                    contentDescription = "Вниз",
+                                    contentDescription = androidx.compose.ui.res.stringResource(com.melo.music.R.string.cd_move_down),
                                     modifier = Modifier.size(20.dp),
                                     tint = if (i < tracks.lastIndex) MaterialTheme.colorScheme.onSurfaceVariant
                                     else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f),
@@ -527,7 +527,7 @@ internal fun QueueSheet(
                             ) {
                                 Icon(
                                     Icons.Rounded.Close,
-                                    contentDescription = "Убрать",
+                                    contentDescription = androidx.compose.ui.res.stringResource(com.melo.music.R.string.cd_remove),
                                     modifier = Modifier.size(18.dp),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )

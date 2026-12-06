@@ -672,7 +672,7 @@ internal fun TrackCard(
                     if (offline) {
                         Icon(
                             imageVector = Icons.Rounded.DownloadForOffline,
-                            contentDescription = "Офлайн",
+                            contentDescription = androidx.compose.ui.res.stringResource(com.melo.music.R.string.cd_offline),
                             tint = Color(0xFF35C759),
                             modifier = Modifier.size(15.dp),
                         )
@@ -697,7 +697,7 @@ internal fun TrackCard(
             when {
                 item.kind == ItemKind.ARTIST -> Icon(
                     imageVector = Icons.Rounded.Search,
-                    contentDescription = "Песни исполнителя",
+                    contentDescription = androidx.compose.ui.res.stringResource(com.melo.music.R.string.cd_artist_songs),
                     tint = iconTint,
                     modifier = Modifier.padding(end = 6.dp),
                 )
@@ -761,7 +761,7 @@ internal fun ArtistCard(item: TrackItem, onClick: () -> Unit) {
                     SourceBadge(item.source, Modifier.size(14.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        text = "Исполнитель",
+                        text = androidx.compose.ui.res.stringResource(com.melo.music.R.string.default_artist_name),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f),
                     )
@@ -769,7 +769,7 @@ internal fun ArtistCard(item: TrackItem, onClick: () -> Unit) {
             }
             Icon(
                 Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                contentDescription = "Открыть",
+                contentDescription = androidx.compose.ui.res.stringResource(com.melo.music.R.string.cd_open),
                 tint = MaterialTheme.colorScheme.onSecondaryContainer,
             )
         }

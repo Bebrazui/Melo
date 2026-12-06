@@ -317,7 +317,7 @@ internal fun AccountTab(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    "Аккаунт",
+                    androidx.compose.ui.res.stringResource(com.melo.music.R.string.nav_account),
                     style = MaterialTheme.typography.displaySmall.copy(
                         fontSize = 32.sp,
                         letterSpacing = (-0.5).sp,
@@ -349,7 +349,7 @@ internal fun AccountTab(
                             .clickable { accountScope.launch { com.melo.music.auth.AuthManager.logout() } },
                     ) {
                         Text(
-                            "Выйти",
+                            androidx.compose.ui.res.stringResource(com.melo.music.R.string.action_logout),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = cs.onSurface,
@@ -366,7 +366,7 @@ internal fun AccountTab(
                             .clickable(onClick = onOpenLogin),
                     ) {
                         Text(
-                            "Войти",
+                            androidx.compose.ui.res.stringResource(com.melo.music.R.string.auth_btn_login),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = cs.onPrimaryContainer,
@@ -386,7 +386,7 @@ internal fun AccountTab(
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             Icons.Rounded.Settings,
-                            contentDescription = "Настройки",
+                            contentDescription = androidx.compose.ui.res.stringResource(com.melo.music.R.string.cd_settings),
                             tint = cs.onSurface,
                             modifier = Modifier.size(20.dp),
                         )
@@ -430,14 +430,14 @@ internal fun AccountTab(
                         Spacer(Modifier.width(16.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                "Гостевой профиль",
+                                androidx.compose.ui.res.stringResource(com.melo.music.R.string.guest_profile),
                                 style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp),
                                 fontWeight = FontWeight.Bold,
                                 color = cs.onSurface,
                             )
                             Spacer(Modifier.height(3.dp))
                             Text(
-                                "Синхронизируй плейлисты и делись треками на карте",
+                                androidx.compose.ui.res.stringResource(com.melo.music.R.string.guest_subtitle),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = cs.onSurfaceVariant,
                             )
@@ -458,7 +458,7 @@ internal fun AccountTab(
                     ) {
                         Icon(Icons.Rounded.AccountCircle, contentDescription = null, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Войти в аккаунт", fontWeight = FontWeight.Bold)
+                        Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.btn_sign_in_account), fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -503,7 +503,7 @@ internal fun AccountTab(
                         color = cs.onSurface,
                     )
                     Text(
-                        "Любимое",
+                        androidx.compose.ui.res.stringResource(com.melo.music.R.string.liked_title),
                         style = MaterialTheme.typography.bodySmall,
                         color = cs.onSurfaceVariant,
                         maxLines = 1,
@@ -541,7 +541,7 @@ internal fun AccountTab(
                         color = cs.onSurface,
                     )
                     Text(
-                        "Подписки",
+                        androidx.compose.ui.res.stringResource(com.melo.music.R.string.section_subscriptions),
                         style = MaterialTheme.typography.bodySmall,
                         color = cs.onSurfaceVariant,
                         maxLines = 1,
@@ -579,7 +579,7 @@ internal fun AccountTab(
                         color = cs.onSurface,
                     )
                     Text(
-                        "Плейлисты",
+                        androidx.compose.ui.res.stringResource(com.melo.music.R.string.playlists_title),
                         style = MaterialTheme.typography.bodySmall,
                         color = cs.onSurfaceVariant,
                         maxLines = 1,
@@ -620,13 +620,13 @@ internal fun AccountTab(
                 Spacer(Modifier.width(14.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Итоги $currentYear года",
+                        text = androidx.compose.ui.res.stringResource(com.melo.music.R.string.year_review_card_title, currentYear),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = cs.onPrimaryContainer,
                     )
                     Text(
-                        text = "Хронометраж прослушиваний, ротация артистов и профиль вкуса",
+                        text = androidx.compose.ui.res.stringResource(com.melo.music.R.string.year_review_card_sub),
                         style = MaterialTheme.typography.bodySmall,
                         color = cs.onPrimaryContainer.copy(alpha = 0.8f),
                         maxLines = 1,
@@ -647,7 +647,7 @@ internal fun AccountTab(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
-                    "Подписки на исполнителей",
+                    androidx.compose.ui.res.stringResource(com.melo.music.R.string.artist_subscriptions_title),
                     style = MaterialTheme.typography.titleLarge.copy(
                         fontSize = 20.sp,
                         letterSpacing = (-0.3).sp,
@@ -699,7 +699,7 @@ internal fun AccountTab(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                "Мои плейлисты",
+                androidx.compose.ui.res.stringResource(com.melo.music.R.string.my_playlists_title),
                 style = MaterialTheme.typography.titleLarge.copy(
                     fontSize = 22.sp,
                     letterSpacing = (-0.3).sp,
@@ -727,7 +727,7 @@ internal fun AccountTab(
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        "Создать",
+                        androidx.compose.ui.res.stringResource(com.melo.music.R.string.action_create),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
                         color = cs.onPrimaryContainer,
@@ -759,7 +759,7 @@ internal fun AccountTab(
                                 syncMsg = it
                             }
                             isSyncingLib = false
-                            syncMsg = if (res.error != null) res.error else "Синхронизировано: ${res.likedCount} лайков, ${res.playlistsCount} плейлистов"
+                            syncMsg = if (res.error != null) res.error else ctx.getString(com.melo.music.R.string.yt_sync_result, res.likedCount, res.playlistsCount)
                         }
                     },
             ) {
@@ -786,13 +786,13 @@ internal fun AccountTab(
                     Spacer(Modifier.width(14.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            if (isSyncingLib) "Синхронизация с YouTube..." else "Синхронизировать YouTube Music",
+                            androidx.compose.ui.res.stringResource(if (isSyncingLib) com.melo.music.R.string.yt_sync_in_progress else com.melo.music.R.string.yt_sync_btn),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = cs.onSurface,
                         )
                         Text(
-                            syncMsg ?: "Подтянуть «Понравившиеся» и личные плейлисты",
+                            syncMsg ?: androidx.compose.ui.res.stringResource(com.melo.music.R.string.yt_sync_sub),
                             style = MaterialTheme.typography.bodySmall,
                             color = if (syncMsg != null) cs.primary else cs.onSurfaceVariant,
                         )
@@ -835,13 +835,13 @@ internal fun AccountTab(
                 Spacer(Modifier.width(14.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        "Импорт плейлиста",
+                        androidx.compose.ui.res.stringResource(com.melo.music.R.string.import_playlist_title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = cs.onSurface,
                     )
                     Text(
-                        "Из YouTube Music или SoundCloud",
+                        androidx.compose.ui.res.stringResource(com.melo.music.R.string.import_playlist_sub),
                         style = MaterialTheme.typography.bodySmall,
                         color = cs.onSurfaceVariant,
                     )
@@ -872,14 +872,14 @@ internal fun AccountTab(
                 )
                 Spacer(Modifier.height(14.dp))
                 Text(
-                    "Здесь будут твои плейлисты",
+                    androidx.compose.ui.res.stringResource(com.melo.music.R.string.no_playlists_title),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     textAlign = TextAlign.Center,
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "Добавляй треки долгим тапом → «В плейлист»",
+                    androidx.compose.ui.res.stringResource(com.melo.music.R.string.no_playlists_sub),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -888,7 +888,7 @@ internal fun AccountTab(
                 FilledTonalButton(onClick = { showCreate = true }) {
                     Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Создать плейлист")
+                    Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.btn_create_playlist))
                 }
             }
         } else {
@@ -938,7 +938,7 @@ internal fun AccountTab(
         var name by remember { mutableStateOf("") }
         MeloDialog(onDismiss = { showCreate = false }) {
             Text(
-                "Новый плейлист",
+                androidx.compose.ui.res.stringResource(com.melo.music.R.string.new_playlist_title),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
             )
@@ -946,7 +946,7 @@ internal fun AccountTab(
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
-                label = { Text("Название") },
+                label = { Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.playlist_name_label)) },
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth(),
@@ -956,7 +956,7 @@ internal fun AccountTab(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End,
             ) {
-                TextButton(onClick = { showCreate = false }) { Text("Отмена") }
+                TextButton(onClick = { showCreate = false }) { Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.action_cancel)) }
                 Spacer(Modifier.width(8.dp))
                 Button(
                     onClick = {
@@ -966,7 +966,7 @@ internal fun AccountTab(
                         showCreate = false
                     },
                     enabled = name.isNotBlank(),
-                ) { Text("Создать") }
+                ) { Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.action_create)) }
             }
         }
     }
@@ -993,9 +993,9 @@ internal fun AccountTab(
                 )
                 Spacer(Modifier.width(14.dp))
                 Column {
-                    Text(if (target.isPublic) "Сделать закрытым" else "Сделать открытым", fontWeight = FontWeight.Medium)
+                    Text(androidx.compose.ui.res.stringResource(if (target.isPublic) com.melo.music.R.string.make_private else com.melo.music.R.string.make_public), fontWeight = FontWeight.Medium)
                     Text(
-                        if (target.isPublic) "Сейчас виден другим" else "Сейчас скрыт",
+                        androidx.compose.ui.res.stringResource(if (target.isPublic) com.melo.music.R.string.currently_visible else com.melo.music.R.string.currently_hidden),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -1011,7 +1011,7 @@ internal fun AccountTab(
             ) {
                 Icon(Icons.Rounded.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
                 Spacer(Modifier.width(14.dp))
-                Text("Удалить плейлист", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Medium)
+                Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.delete_playlist), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Medium)
             }
         }
     }
@@ -1019,13 +1019,13 @@ internal fun AccountTab(
     deleteTarget?.let { target ->
         MeloDialog(onDismiss = { deleteTarget = null }) {
             Text(
-                "Удалить плейлист?",
+                androidx.compose.ui.res.stringResource(com.melo.music.R.string.delete_playlist_confirm_title),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                "«${target.name}» будет удалён безвозвратно.",
+                androidx.compose.ui.res.stringResource(com.melo.music.R.string.delete_playlist_confirm_body, target.name),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -1034,7 +1034,7 @@ internal fun AccountTab(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End,
             ) {
-                TextButton(onClick = { deleteTarget = null }) { Text("Отмена") }
+                TextButton(onClick = { deleteTarget = null }) { Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.action_cancel)) }
                 Spacer(Modifier.width(8.dp))
                 Button(
                     onClick = {
@@ -1044,7 +1044,7 @@ internal fun AccountTab(
                     colors = androidx.compose.material3.ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.error,
                     ),
-                ) { Text("Удалить") }
+                ) { Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.action_delete)) }
             }
         }
     }
@@ -1100,7 +1100,7 @@ internal fun PlaylistCard(
                     .background(Color.Black.copy(alpha = 0.5f))
                     .padding(6.dp),
             ) {
-                Icon(Icons.Rounded.Lock, contentDescription = "Закрытый", tint = Color.White, modifier = Modifier.size(16.dp))
+                Icon(Icons.Rounded.Lock, contentDescription = androidx.compose.ui.res.stringResource(com.melo.music.R.string.cd_private), tint = Color.White, modifier = Modifier.size(16.dp))
             }
         }
 
@@ -1117,7 +1117,7 @@ internal fun PlaylistCard(
                 maxLines = 2,
             )
             Text(
-                "${playlist.tracks.size} треков",
+                androidx.compose.ui.res.stringResource(com.melo.music.R.string.tracks_count, playlist.tracks.size),
                 style = MaterialTheme.typography.bodySmall,
                 color = Color.White.copy(alpha = 0.8f),
             )

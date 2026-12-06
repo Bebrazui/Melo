@@ -44,9 +44,9 @@ fun PrivacyPolicyScreen(onClose: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = onClose) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Назад", tint = cs.onBackground)
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = androidx.compose.ui.res.stringResource(com.melo.music.R.string.cd_prev), tint = cs.onBackground)
                 }
-                Text("Политика конфиденциальности", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = cs.onBackground, maxLines = 1)
+                Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.pp_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = cs.onBackground, maxLines = 1)
             }
 
             Column(
@@ -55,57 +55,45 @@ fun PrivacyPolicyScreen(onClose: () -> Unit) {
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 22.dp),
             ) {
-                Text("Приложение «Melo» · Обновлено 22 июня 2026 г.", style = MaterialTheme.typography.bodySmall, color = cs.onBackground.copy(alpha = 0.65f))
+                Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.pp_updated), style = MaterialTheme.typography.bodySmall, color = cs.onBackground.copy(alpha = 0.65f))
                 Spacer(Modifier.height(16.dp))
 
-                Para(
-                    "Настоящая Политика описывает, какие данные обрабатывает приложение Melo, " +
-                        "для чего и как вы можете ими управлять. Используя Приложение, вы соглашаетесь с этой Политикой.",
-                )
+                Heading(androidx.compose.ui.res.stringResource(com.melo.music.R.string.pp_s1_title))
+                Para(androidx.compose.ui.res.stringResource(com.melo.music.R.string.pp_s1_p1))
 
-                Card(
-                    "Коротко: приложением можно пользоваться полностью без регистрации и без передачи " +
-                        "каких-либо данных — в локальном режиме. Данные обрабатываются, только если вы сами " +
-                        "включаете соответствующие функции (вход в аккаунт, синхронизация, «Карта музыки»). " +
-                        "Рекламы, продажи данных и сторонней слежки нет.",
-                )
+                Heading(androidx.compose.ui.res.stringResource(com.melo.music.R.string.pp_s2_title))
+                Bullet(androidx.compose.ui.res.stringResource(com.melo.music.R.string.pp_s2_b1))
+                Bullet(androidx.compose.ui.res.stringResource(com.melo.music.R.string.pp_s2_b2))
+                Bullet(androidx.compose.ui.res.stringResource(com.melo.music.R.string.pp_s2_b3))
+                Bullet(androidx.compose.ui.res.stringResource(com.melo.music.R.string.pp_s2_b4))
+                Para(androidx.compose.ui.res.stringResource(com.melo.music.R.string.pp_s2_p1))
 
-                Heading("1. Кто обрабатывает данные")
-                Para("Оператор — разработчик Приложения. По вопросам конфиденциальности и удаления данных: $CONTACT_EMAIL.")
+                Heading(androidx.compose.ui.res.stringResource(com.melo.music.R.string.pp_s3_title))
+                Bullet(androidx.compose.ui.res.stringResource(com.melo.music.R.string.pp_s3_b1))
+                Bullet(androidx.compose.ui.res.stringResource(com.melo.music.R.string.pp_s3_b2))
+                Bullet(androidx.compose.ui.res.stringResource(com.melo.music.R.string.pp_s3_b3))
+                Bullet(androidx.compose.ui.res.stringResource(com.melo.music.R.string.pp_s3_b4))
 
-                Heading("2. Какие данные и зачем")
-                Bullet("Вход в аккаунт (по желанию): обрабатываются ваш email и имя — только для авторизации и привязки библиотеки. Пароли в открытом виде не хранятся.")
-                Bullet("Синхронизация библиотеки (по желанию): если вы вошли, ваши плейлисты и избранное (названия треков и ссылки) сохраняются на сервере для доступа с других устройств. Локальные файлы с устройства не передаются.")
-                Bullet("«Карта музыки» (по желанию): когда вы оставляете трек на карте, сохраняются выбранные координаты и данные трека; пин виден другим. Геолокация запрашивается только в этот момент и только с вашего разрешения.")
-                Bullet("Локальный режим: плейлисты, избранное, история, скачанные и импортированные треки хранятся только на вашем устройстве.")
-                Para("Приложение не использует рекламу, не ведёт слежку и не продаёт ваши данные.")
+                Heading(androidx.compose.ui.res.stringResource(com.melo.music.R.string.pp_s4_title))
+                Para(androidx.compose.ui.res.stringResource(com.melo.music.R.string.pp_s4_p1))
+                Bullet(androidx.compose.ui.res.stringResource(com.melo.music.R.string.pp_s4_b1))
+                Bullet(androidx.compose.ui.res.stringResource(com.melo.music.R.string.pp_s4_b2))
+                Para(androidx.compose.ui.res.stringResource(com.melo.music.R.string.pp_s4_p2))
 
-                Heading("3. Разрешения устройства")
-                Bullet("Интернет — воспроизведение и поиск музыки из открытых публичных источников.")
-                Bullet("Местоположение — только для «Карты музыки», когда вы сами оставляете трек.")
-                Bullet("Уведомления — управление плеером (название трека, пауза/перемотка) во время воспроизведения.")
-                Bullet("Доступ к файлам/папке — только для импорта вашей музыки и сохранения скачанного, по вашему выбору.")
+                Heading(androidx.compose.ui.res.stringResource(com.melo.music.R.string.pp_s5_title))
+                Para(androidx.compose.ui.res.stringResource(com.melo.music.R.string.pp_s5_p1))
+                Bullet(androidx.compose.ui.res.stringResource(com.melo.music.R.string.pp_s5_b1))
+                Bullet(androidx.compose.ui.res.stringResource(com.melo.music.R.string.pp_s5_b2))
+                Bullet(androidx.compose.ui.res.stringResource(com.melo.music.R.string.pp_s5_b3, CONTACT_EMAIL))
 
-                Heading("4. Передача данных третьим лицам")
-                Para("Для работы перечисленных функций используются сторонние сервисы исключительно в технических целях:")
-                Bullet("Appwrite — облачный бэкенд (аккаунт, синхронизация библиотеки, пины карты).")
-                Bullet("Google Sign-In — если вы выбираете вход через Google.")
-                Para("Музыка воспроизводится из открытых публичных источников через соединение вашего устройства; Приложение не размещает и не хранит аудиофайлы на своих серверах.")
+                Heading(androidx.compose.ui.res.stringResource(com.melo.music.R.string.pp_s6_title))
+                Para(androidx.compose.ui.res.stringResource(com.melo.music.R.string.pp_s6_p1))
 
-                Heading("5. Хранение и удаление")
-                Para("Данные аккаунта и синхронизированной библиотеки хранятся, пока существует ваш аккаунт. Вы можете в любой момент:")
-                Bullet("выйти из аккаунта и продолжить пользоваться локально;")
-                Bullet("очистить локальные данные через настройки устройства (удаление данных приложения);")
-                Bullet("запросить удаление аккаунта и связанных данных, написав на $CONTACT_EMAIL.")
+                Heading(androidx.compose.ui.res.stringResource(com.melo.music.R.string.pp_s7_title))
+                Para(androidx.compose.ui.res.stringResource(com.melo.music.R.string.pp_s7_p1))
 
-                Heading("6. Дети")
-                Para("Приложение не предназначено для детей младше возраста, установленного применимым законодательством, и целенаправленно не собирает их данные.")
-
-                Heading("7. Изменения политики")
-                Para("Мы можем обновлять эту Политику. Актуальная версия всегда доступна в приложении; дата обновления указана выше.")
-
-                Heading("8. Контакты")
-                Para("По любым вопросам, связанным с конфиденциальностью: $CONTACT_EMAIL.")
+                Heading(androidx.compose.ui.res.stringResource(com.melo.music.R.string.pp_s8_title))
+                Para(androidx.compose.ui.res.stringResource(com.melo.music.R.string.pp_s8_p1, CONTACT_EMAIL))
 
                 Spacer(Modifier.height(40.dp))
             }

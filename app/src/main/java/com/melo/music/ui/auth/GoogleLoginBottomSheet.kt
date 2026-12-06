@@ -94,13 +94,13 @@ fun GoogleLoginBottomSheet(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        "Вход в Google / YouTube Music",
+                        androidx.compose.ui.res.stringResource(com.melo.music.R.string.yt_login_title),
                         style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp),
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        "Синхронизация медиатеки и плейлистов",
+                        androidx.compose.ui.res.stringResource(com.melo.music.R.string.yt_login_subtitle),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -115,7 +115,7 @@ fun GoogleLoginBottomSheet(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Refresh,
-                        contentDescription = "Обновить",
+                        contentDescription = androidx.compose.ui.res.stringResource(com.melo.music.R.string.cd_refresh),
                         tint = Color.White.copy(alpha = 0.8f)
                     )
                 }
@@ -128,7 +128,7 @@ fun GoogleLoginBottomSheet(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.ContentPaste,
-                        contentDescription = "Вставить Cookie",
+                        contentDescription = androidx.compose.ui.res.stringResource(com.melo.music.R.string.cd_paste_cookie),
                         tint = Color.White.copy(alpha = 0.8f)
                     )
                 }
@@ -141,7 +141,7 @@ fun GoogleLoginBottomSheet(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Close,
-                        contentDescription = "Закрыть",
+                        contentDescription = androidx.compose.ui.res.stringResource(com.melo.music.R.string.action_close),
                         tint = Color.White.copy(alpha = 0.8f)
                     )
                 }
@@ -275,7 +275,7 @@ fun GoogleLoginBottomSheet(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             title = {
                 Text(
-                    "Вставить Cookie вручную",
+                    androidx.compose.ui.res.stringResource(com.melo.music.R.string.yt_paste_cookie_title),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
@@ -284,7 +284,7 @@ fun GoogleLoginBottomSheet(
             text = {
                 Column {
                     Text(
-                        "Вставьте Cookie из браузера для ручного входа:",
+                        androidx.compose.ui.res.stringResource(com.melo.music.R.string.yt_paste_cookie_hint),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -317,7 +317,7 @@ fun GoogleLoginBottomSheet(
                             }
                         }
                     ) {
-                        Text("Вставить из буфера обмена", color = MaterialTheme.colorScheme.primary)
+                        Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.action_paste_clipboard), color = MaterialTheme.colorScheme.primary)
                     }
                 }
             },
@@ -336,12 +336,12 @@ fun GoogleLoginBottomSheet(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                 ) {
-                    Text("Сохранить", color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold)
+                    Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.action_save), color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showManualCookieDialog = false }) {
-                    Text("Отмена", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.action_cancel), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         )

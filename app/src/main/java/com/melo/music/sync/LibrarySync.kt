@@ -86,7 +86,7 @@ object LibrarySync {
             val s = serverPls.firstOrNull { it.localId == id }
             Playlist(
                 id = id,
-                name = l?.name ?: s?.name ?: "Плейлист",
+                name = l?.name ?: s?.name ?: com.melo.music.MeloApp.str(com.melo.music.R.string.default_playlist_name),
                 tracks = unionTracks((l?.tracks ?: emptyList()) + (s?.tracks ?: emptyList())),
                 isPublic = l?.isPublic ?: s?.isPublic ?: true,
             )
@@ -200,7 +200,7 @@ object LibrarySync {
                 ServerPlaylist(
                     docId = doc.id,
                     localId = d["localId"] as? String ?: return@runCatching null,
-                    name = d["name"] as? String ?: "Плейлист",
+                    name = d["name"] as? String ?: com.melo.music.MeloApp.str(com.melo.music.R.string.default_playlist_name),
                     tracks = parseTracks(d["tracks"] as? String ?: "[]"),
                     isPublic = d["isPublic"] as? Boolean ?: true,
                 )

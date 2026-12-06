@@ -74,7 +74,7 @@ object YouTubeAccountManager {
     ) {
         cachedCookieString = cookies
         isLoggedIn = true
-        accountName = name ?: accountName ?: "Google Аккаунт"
+        accountName = name ?: accountName ?: com.melo.music.MeloApp.str(com.melo.music.R.string.default_google_account)
         accountEmail = email ?: accountEmail
         accountAvatarUrl = avatarUrl ?: accountAvatarUrl
 

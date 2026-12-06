@@ -440,7 +440,7 @@ internal fun AudioFxBottomSheet(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(
-                    text = "Звуковые эффекты",
+                    text = androidx.compose.ui.res.stringResource(com.melo.music.R.string.fx_title),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = titleColor,
@@ -450,7 +450,7 @@ internal fun AudioFxBottomSheet(
                     ClickFeedback.play()
                     onResetAll()
                 }) {
-                    Text("Сброс", color = cs.primary)
+                    Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.action_reset), color = cs.primary)
                 }
             }
 
@@ -476,13 +476,13 @@ internal fun AudioFxBottomSheet(
                     Spacer(Modifier.width(14.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            "Бас-буст",
+                            androidx.compose.ui.res.stringResource(com.melo.music.R.string.fx_bass_boost),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = titleColor,
                         )
                         Text(
-                            "Усиление низких частот",
+                            androidx.compose.ui.res.stringResource(com.melo.music.R.string.fx_bass_boost_sub),
                             style = MaterialTheme.typography.bodySmall,
                             color = subColor,
                         )
@@ -523,7 +523,7 @@ internal fun AudioFxBottomSheet(
                     }
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "Винтажный эффект сжатия и среза частот",
+                        androidx.compose.ui.res.stringResource(com.melo.music.R.string.fx_lofi_sub),
                         style = MaterialTheme.typography.bodySmall,
                         color = subColor,
                     )
@@ -548,7 +548,7 @@ internal fun AudioFxBottomSheet(
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            "Тональность",
+                            androidx.compose.ui.res.stringResource(com.melo.music.R.string.fx_pitch),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = titleColor,
@@ -556,7 +556,7 @@ internal fun AudioFxBottomSheet(
                         )
                         val sign = if (pitchSemi > 0) "+" else ""
                         Text(
-                            "${sign}${pitchSemi.toInt()} полутонов",
+                            androidx.compose.ui.res.stringResource(com.melo.music.R.string.fx_pitch_value, sign, pitchSemi.toInt()),
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
                             color = cs.primary,
@@ -564,7 +564,7 @@ internal fun AudioFxBottomSheet(
                     }
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "Сдвиг высоты звука без изменения темпа",
+                        androidx.compose.ui.res.stringResource(com.melo.music.R.string.fx_pitch_sub),
                         style = MaterialTheme.typography.bodySmall,
                         color = subColor,
                     )
@@ -598,13 +598,13 @@ internal fun AudioFxBottomSheet(
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                "Случайные ноты",
+                                androidx.compose.ui.res.stringResource(com.melo.music.R.string.fx_random_notes),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 color = titleColor,
                             )
                             Text(
-                                if (noteShiftSeed != 0L) "Вариация #${noteShiftSeed % 10000}" else "Случайный сдвиг выключен",
+                                if (noteShiftSeed != 0L) androidx.compose.ui.res.stringResource(com.melo.music.R.string.fx_random_notes_var, (noteShiftSeed % 10000).toInt()) else androidx.compose.ui.res.stringResource(com.melo.music.R.string.fx_random_notes_off),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = if (noteShiftSeed != 0L) cs.primary else subColor,
                             )
@@ -612,7 +612,7 @@ internal fun AudioFxBottomSheet(
                     }
                     Spacer(Modifier.height(10.dp))
                     Text(
-                        "Случайный микросдвиг высоты отдельных нот",
+                        androidx.compose.ui.res.stringResource(com.melo.music.R.string.fx_random_notes_sub),
                         style = MaterialTheme.typography.bodySmall,
                         color = subColor,
                     )
@@ -630,7 +630,7 @@ internal fun AudioFxBottomSheet(
                         ) {
                             Icon(Icons.Rounded.Casino, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text(if (noteShiftSeed == 0L) "Сгенерировать ноты" else "Новая вариация")
+                            Text(androidx.compose.ui.res.stringResource(if (noteShiftSeed == 0L) com.melo.music.R.string.fx_generate_notes else com.melo.music.R.string.fx_new_variation))
                         }
                         if (noteShiftSeed != 0L) {
                             OutlinedButton(
@@ -639,7 +639,7 @@ internal fun AudioFxBottomSheet(
                                     onResetAll()
                                 },
                             ) {
-                                Text("Выкл")
+                                Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.action_off))
                             }
                         }
                     }

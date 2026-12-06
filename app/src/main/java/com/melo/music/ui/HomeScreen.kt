@@ -386,7 +386,7 @@ internal fun SeaCard(
                     ) {
                         Icon(
                             imageVector = if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                            contentDescription = "Нравится",
+                            contentDescription = androidx.compose.ui.res.stringResource(com.melo.music.R.string.cd_like),
                             tint = if (isLiked) (if (isDark) cs.primary else Color(0xFFE53935)) else sideBtnTint,
                             modifier = Modifier.size(if (isLandscape) 16.dp else 20.dp),
                         )
@@ -432,7 +432,7 @@ internal fun SeaCard(
                         ) {
                             Icon(
                                 imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                contentDescription = "Играть",
+                                contentDescription = androidx.compose.ui.res.stringResource(com.melo.music.R.string.cd_play),
                                 tint = cs.onPrimary,
                                 modifier = Modifier.size(if (isLandscape) 22.dp else 28.dp),
                             )
@@ -463,7 +463,7 @@ internal fun SeaCard(
                     ) {
                         Icon(
                             Icons.Rounded.SkipNext,
-                            contentDescription = "Дальше",
+                            contentDescription = androidx.compose.ui.res.stringResource(com.melo.music.R.string.cd_next),
                             tint = sideBtnTint,
                             modifier = Modifier.size(if (isLandscape) 18.dp else 22.dp),
                         )
@@ -471,7 +471,7 @@ internal fun SeaCard(
                 }
                 Spacer(Modifier.height(if (isLandscape) 4.dp else 12.dp))
                 Text(
-                    text = playingTitle ?: "Бесконечная волна",
+                    text = playingTitle ?: androidx.compose.ui.res.stringResource(com.melo.music.R.string.sea_default_title),
                     style = if (isLandscape) MaterialTheme.typography.bodySmall else MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = onColor,
@@ -481,7 +481,7 @@ internal fun SeaCard(
                     modifier = Modifier.padding(horizontal = if (isLandscape) 8.dp else 18.dp),
                 )
                 Text(
-                    text = playingArtist ?: "под твой вкус",
+                    text = playingArtist ?: androidx.compose.ui.res.stringResource(com.melo.music.R.string.sea_default_subtitle),
                     style = MaterialTheme.typography.labelSmall,
                     color = onColor.copy(alpha = 0.7f),
                     maxLines = 1,
@@ -563,7 +563,7 @@ internal fun HomeFeed(
         }
 
         if (subscriptions.isNotEmpty()) {
-            item(key = "home_subs_title") { SectionTitle("Подписки") }
+            item(key = "home_subs_title") { SectionTitle(androidx.compose.ui.res.stringResource(com.melo.music.R.string.section_subscriptions)) }
             item(key = "home_subs_row") {
                 val subRowState = rememberLazyListState()
                 LazyRow(
@@ -601,7 +601,7 @@ internal fun HomeFeed(
         }
 
         if (history.isNotEmpty()) {
-            item(key = "home_history_title") { SectionTitle("Недавно слушали") }
+            item(key = "home_history_title") { SectionTitle(androidx.compose.ui.res.stringResource(com.melo.music.R.string.section_recently_played)) }
             item(key = "home_history_row") {
                 val histRowState = rememberLazyListState()
                 LazyRow(
@@ -627,7 +627,7 @@ internal fun HomeFeed(
         val displayedQuickPicks = if (quickPicks.isNotEmpty()) quickPicks else recTracks.take(12)
         val quickLoading = (quickPicksLoading || loading) && displayedQuickPicks.isEmpty()
         if (quickLoading || displayedQuickPicks.isNotEmpty()) {
-            item(key = "home_quick_title") { SectionTitle("Быстрый выбор") }
+            item(key = "home_quick_title") { SectionTitle(androidx.compose.ui.res.stringResource(com.melo.music.R.string.section_quick_picks)) }
             item(key = "home_quick_grid") {
                 QuickPickGrid(
                     displayedQuickPicks, quickLoading, nowPlayingUrl, isPlaying, resolvingUrl,
@@ -687,7 +687,7 @@ internal fun HomeFeed(
             }
         }
 
-        item(key = "rec_title") { SectionTitle("Рекомендуем") }
+        item(key = "rec_title") { SectionTitle(androidx.compose.ui.res.stringResource(com.melo.music.R.string.section_recommended)) }
         item(key = "rec_initial_slot") {
             Crossfade(
                 targetState = loading && recTracks.isEmpty(),
@@ -740,12 +740,14 @@ internal fun Greeting(onOpenAccount: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val hour = remember { java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) }
-    val greet = when (hour) {
-        in 5..11 -> "Доброе утро"
-        in 12..17 -> "Добрый день"
-        in 18..22 -> "Добрый вечер"
-        else -> "Доброй ночи"
-    }
+    val greet = androidx.compose.ui.res.stringResource(
+        when (hour) {
+            in 5..11 -> com.melo.music.R.string.greeting_morning
+            in 12..17 -> com.melo.music.R.string.greeting_day
+            in 18..22 -> com.melo.music.R.string.greeting_evening
+            else -> com.melo.music.R.string.greeting_night
+        }
+    )
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -769,7 +771,7 @@ internal fun Greeting(onOpenAccount: () -> Unit) {
                 color = cs.onBackground,
             )
             Text(
-                text = "Твоя музыка всегда с тобой",
+                text = androidx.compose.ui.res.stringResource(com.melo.music.R.string.home_subtitle),
                 style = if (isLandscape) MaterialTheme.typography.labelSmall else MaterialTheme.typography.bodySmall,
                 color = cs.onBackground.copy(alpha = 0.65f),
             )

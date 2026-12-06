@@ -134,7 +134,7 @@ fun SettingsScreen(
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = "Назад",
+                        contentDescription = androidx.compose.ui.res.stringResource(com.melo.music.R.string.cd_prev),
                         tint = cs.onSurface,
                         modifier = Modifier.size(20.dp),
                     )
@@ -142,7 +142,7 @@ fun SettingsScreen(
             }
             Spacer(Modifier.width(16.dp))
             Text(
-                "Настройки",
+                androidx.compose.ui.res.stringResource(com.melo.music.R.string.settings_title),
                 style = MaterialTheme.typography.displaySmall.copy(
                     fontSize = 30.sp,
                     letterSpacing = (-0.5).sp,
@@ -171,15 +171,15 @@ fun SettingsScreen(
         val authAvatar = com.melo.music.auth.AuthManager.avatarUrl
 
         val displayName = if (isYtLoggedIn) {
-            ytName ?: authName ?: ytEmail?.substringBefore("@") ?: authEmail?.substringBefore("@") ?: "Google Аккаунт"
+            ytName ?: authName ?: ytEmail?.substringBefore("@") ?: authEmail?.substringBefore("@") ?: androidx.compose.ui.res.stringResource(com.melo.music.R.string.default_google_account)
         } else {
             "YouTube Music / Google"
         }
 
         val displayEmail = if (isYtLoggedIn) {
-            ytEmail ?: authEmail ?: "Подключено"
+            ytEmail ?: authEmail ?: androidx.compose.ui.res.stringResource(com.melo.music.R.string.settings_connected)
         } else {
-            "Войдите для доступа к вашей медиатеке"
+            androidx.compose.ui.res.stringResource(com.melo.music.R.string.settings_login_sub)
         }
 
         val displayAvatar = if (isYtLoggedIn) (ytAvatar ?: authAvatar) else null
@@ -261,12 +261,12 @@ fun SettingsScreen(
                                             settingsSyncMsg = it
                                         }
                                         isSettingsSyncing = false
-                                        settingsSyncMsg = if (res.error != null) res.error else "Синхронизировано: ${res.likedCount} лайков, ${res.playlistsCount} плейлистов"
+                                        settingsSyncMsg = if (res.error != null) res.error else settingsContext.getString(com.melo.music.R.string.yt_sync_result, res.likedCount, res.playlistsCount)
                                     }
                                 },
                         ) {
                             Text(
-                                text = if (isSettingsSyncing) (settingsSyncMsg ?: "Синхронизация...") else "Синхронизировать",
+                                text = if (isSettingsSyncing) (settingsSyncMsg ?: androidx.compose.ui.res.stringResource(com.melo.music.R.string.settings_syncing)) else androidx.compose.ui.res.stringResource(com.melo.music.R.string.settings_sync_btn),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = cs.onPrimaryContainer,
@@ -288,7 +288,7 @@ fun SettingsScreen(
                                 },
                         ) {
                             Text(
-                                text = "Выйти",
+                                text = androidx.compose.ui.res.stringResource(com.melo.music.R.string.action_logout),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 color = cs.onSurface,
@@ -305,7 +305,7 @@ fun SettingsScreen(
                             },
                         ) {
                             Text(
-                                text = "Войти в аккаунт",
+                                text = androidx.compose.ui.res.stringResource(com.melo.music.R.string.btn_sign_in_account),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = cs.onPrimaryContainer,
@@ -356,6 +356,74 @@ fun SettingsScreen(
 
         Spacer(Modifier.height(16.dp))
 
+        // ── Язык приложения ─────────────────────────────────────
+        val currentAppLang = com.melo.music.settings.AppSettings.appLanguage
+        Surface(
+            shape = RoundedCornerShape(28.dp),
+            color = cardBg,
+            border = cardBorder,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(modifier = Modifier.padding(20.dp)) {
+                Text(
+                    androidx.compose.ui.res.stringResource(com.melo.music.R.string.settings_language_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = titleColor,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    androidx.compose.ui.res.stringResource(com.melo.music.R.string.settings_language_sub),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = cs.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    val langs = listOf(
+                        com.melo.music.util.LocaleHelper.LANG_SYSTEM to com.melo.music.R.string.lang_system,
+                        com.melo.music.util.LocaleHelper.LANG_EN to com.melo.music.R.string.lang_english,
+                        com.melo.music.util.LocaleHelper.LANG_RU to com.melo.music.R.string.lang_russian,
+                    )
+                    langs.forEach { (code, labelRes) ->
+                        val active = currentAppLang == code
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (active) cs.primary else cs.surfaceContainerHigh,
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable {
+                                    if (!active) {
+                                        ClickFeedback.play()
+                                        com.melo.music.settings.AppSettings.updateAppLanguage(code)
+                                        com.melo.music.settings.AppSettings.setLanguageChosen(true)
+                                        (settingsContext as? android.app.Activity)?.recreate()
+                                    }
+                                },
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(vertical = 10.dp),
+                            ) {
+                                Text(
+                                    text = androidx.compose.ui.res.stringResource(labelRes),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (active) cs.onPrimary else cs.onSurface,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
+
         // ── Кроссфейд треков ─────────────────────────────────────
         val crossfadeSec = com.melo.music.settings.AppSettings.crossfadeSeconds
         Surface(
@@ -386,21 +454,21 @@ fun SettingsScreen(
                     Spacer(Modifier.width(16.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            "Кроссфейд треков",
+                            androidx.compose.ui.res.stringResource(com.melo.music.R.string.settings_crossfade_title),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = titleColor,
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            "Плавное наложение конца текущего и начала следующего трека",
+                            androidx.compose.ui.res.stringResource(com.melo.music.R.string.settings_crossfade_sub),
                             style = MaterialTheme.typography.bodySmall,
                             color = subtitleColor,
                         )
                     }
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        if (crossfadeSec == 0) "Выкл" else "$crossfadeSec с",
+                        if (crossfadeSec == 0) androidx.compose.ui.res.stringResource(com.melo.music.R.string.action_off) else androidx.compose.ui.res.stringResource(com.melo.music.R.string.settings_sec_short, crossfadeSec),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = cs.primary,
@@ -462,14 +530,14 @@ fun SettingsScreen(
                 Spacer(Modifier.width(14.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        "Караоке-подсветка",
+                        androidx.compose.ui.res.stringResource(com.melo.music.R.string.settings_karaoke_title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = titleColor,
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        "Слова песни загораются в такт музыке",
+                        androidx.compose.ui.res.stringResource(com.melo.music.R.string.settings_karaoke_sub),
                         style = MaterialTheme.typography.bodySmall,
                         color = subtitleColor,
                     )
@@ -521,14 +589,14 @@ fun SettingsScreen(
                 Spacer(Modifier.width(14.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        "Тактильный отклик",
+                        androidx.compose.ui.res.stringResource(com.melo.music.R.string.settings_haptic_title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = titleColor,
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        "Звук щелчка и виброотклик при нажатии кнопок",
+                        androidx.compose.ui.res.stringResource(com.melo.music.R.string.settings_haptic_sub),
                         style = MaterialTheme.typography.bodySmall,
                         color = subtitleColor,
                     )
@@ -580,14 +648,14 @@ fun SettingsScreen(
                 Spacer(Modifier.width(14.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        "Скачивать избранное",
+                        androidx.compose.ui.res.stringResource(com.melo.music.R.string.settings_auto_dl_title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = titleColor,
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        "Автоматически сохранять лайкнутые треки для офлайн-прослушивания",
+                        androidx.compose.ui.res.stringResource(com.melo.music.R.string.settings_auto_dl_sub),
                         style = MaterialTheme.typography.bodySmall,
                         color = subtitleColor,
                     )
@@ -645,14 +713,14 @@ fun SettingsScreen(
                 Spacer(Modifier.width(16.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        "Виниловая пластинка",
+                        androidx.compose.ui.res.stringResource(com.melo.music.R.string.settings_vinyl_title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = titleColor,
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        "Крутящаяся виниловая пластинка с дорожками вместо квадратной обложки в плеере",
+                        androidx.compose.ui.res.stringResource(com.melo.music.R.string.settings_vinyl_sub),
                         style = MaterialTheme.typography.bodySmall,
                         color = subtitleColor,
                     )
@@ -704,7 +772,7 @@ fun SettingsScreen(
                 Spacer(Modifier.width(16.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        "Плавность (120 Гц)",
+                        androidx.compose.ui.res.stringResource(com.melo.music.R.string.settings_smooth_title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = titleColor,
@@ -712,9 +780,9 @@ fun SettingsScreen(
                     Spacer(Modifier.height(2.dp))
                     Text(
                         if (com.melo.music.settings.AppSettings.highRefreshRate)
-                            "Принудительная высокая герцовка для идеальной плавности анимаций, плеера и скролла"
+                            androidx.compose.ui.res.stringResource(com.melo.music.R.string.settings_smooth_on)
                         else
-                            "Ограничение 60 Гц активно для максимальной экономии заряда аккумулятора",
+                            androidx.compose.ui.res.stringResource(com.melo.music.R.string.settings_smooth_off),
                         style = MaterialTheme.typography.bodySmall,
                         color = subtitleColor,
                     )
@@ -766,7 +834,7 @@ fun SettingsScreen(
                 Spacer(Modifier.width(16.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        "Больше эффектов",
+                        androidx.compose.ui.res.stringResource(com.melo.music.R.string.settings_more_fx_title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = titleColor,
@@ -774,9 +842,9 @@ fun SettingsScreen(
                     Spacer(Modifier.height(2.dp))
                     Text(
                         if (com.melo.music.settings.AppSettings.moreEffects)
-                            "3D-перспектива и размытие карточек в каруселях, кинематографичное затухание и сжатие у границ"
+                            androidx.compose.ui.res.stringResource(com.melo.music.R.string.settings_more_fx_on)
                         else
-                            "Классический плоский стиль отображения карточек без дополнительной 3D-нагрузки",
+                            androidx.compose.ui.res.stringResource(com.melo.music.R.string.settings_more_fx_off),
                         style = MaterialTheme.typography.bodySmall,
                         color = subtitleColor,
                     )
@@ -827,7 +895,7 @@ fun SettingsScreen(
                 Spacer(Modifier.width(16.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        "Сплошной фон",
+                        androidx.compose.ui.res.stringResource(com.melo.music.R.string.settings_solid_bg_title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = titleColor,
@@ -835,9 +903,9 @@ fun SettingsScreen(
                     Spacer(Modifier.height(2.dp))
                     Text(
                         if (com.melo.music.settings.AppSettings.solidBackground)
-                            "Сплошной фон приложения и плеера в цвет обложки без градиентов и размытых пятен"
+                            androidx.compose.ui.res.stringResource(com.melo.music.R.string.settings_solid_bg_on)
                         else
-                            "Динамический живой фон с размытием обложки, атмосферными пятнами и эффектами",
+                            androidx.compose.ui.res.stringResource(com.melo.music.R.string.settings_solid_bg_off),
                         style = MaterialTheme.typography.bodySmall,
                         color = subtitleColor,
                     )
@@ -893,14 +961,14 @@ fun SettingsScreen(
                     Spacer(Modifier.width(16.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            "Обновления",
+                            androidx.compose.ui.res.stringResource(com.melo.music.R.string.settings_updates_title),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = titleColor,
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            "Проверка релизов на GitHub и уведомление о новых версиях",
+                            androidx.compose.ui.res.stringResource(com.melo.music.R.string.settings_updates_sub),
                             style = MaterialTheme.typography.bodySmall,
                             color = subtitleColor,
                         )
@@ -916,7 +984,7 @@ fun SettingsScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                         Text(
-                            text = "Версия ${com.melo.music.BuildConfig.VERSION_NAME} (Сборка ${com.melo.music.BuildConfig.VERSION_CODE})",
+                            text = androidx.compose.ui.res.stringResource(com.melo.music.R.string.settings_version_info, com.melo.music.BuildConfig.VERSION_NAME, com.melo.music.BuildConfig.VERSION_CODE),
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Medium,
                             color = subtitleColor,
@@ -948,7 +1016,7 @@ fun SettingsScreen(
                         },
                     ) {
                         Text(
-                            text = if (isCheckingUpdates) "Проверка..." else "Проверить",
+                            text = androidx.compose.ui.res.stringResource(if (isCheckingUpdates) com.melo.music.R.string.settings_checking else com.melo.music.R.string.settings_check_btn),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = cs.onPrimaryContainer,
@@ -993,7 +1061,7 @@ fun SettingsScreen(
                     Spacer(Modifier.width(16.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            "Обход блокировок (ByeDPI)",
+                            androidx.compose.ui.res.stringResource(com.melo.music.R.string.settings_byedpi_title),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = titleColor,
@@ -1001,9 +1069,9 @@ fun SettingsScreen(
                         Spacer(Modifier.height(2.dp))
                         Text(
                             if (byedpiActive)
-                                "Локальный прокси активен: YouTube/SoundCloud работают без замедлений"
+                                androidx.compose.ui.res.stringResource(com.melo.music.R.string.settings_byedpi_on)
                             else
-                                "Включите, если треки не загружаются или бесконечно буферизуются",
+                                androidx.compose.ui.res.stringResource(com.melo.music.R.string.settings_byedpi_off),
                             style = MaterialTheme.typography.bodySmall,
                             color = subtitleColor,
                         )
@@ -1062,14 +1130,14 @@ fun SettingsScreen(
                     Spacer(Modifier.width(16.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            "Масштаб интерфейса (DPI)",
+                            androidx.compose.ui.res.stringResource(com.melo.music.R.string.settings_ui_scale_title),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = titleColor,
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            "Регулировка размера элементов и текста под магнитолы и экраны с высоким DPI",
+                            androidx.compose.ui.res.stringResource(com.melo.music.R.string.settings_ui_scale_sub),
                             style = MaterialTheme.typography.bodySmall,
                             color = subtitleColor,
                         )
@@ -1173,14 +1241,14 @@ private fun IconPickerSection() {
     ) {
         Column(modifier = Modifier.padding(20.dp)) {
             Text(
-                "Иконка приложения",
+                androidx.compose.ui.res.stringResource(com.melo.music.R.string.settings_icon_title),
                 style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp),
                 fontWeight = FontWeight.Bold,
                 color = titleColor,
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                "Выберите стиль иконки для рабочего стола",
+                androidx.compose.ui.res.stringResource(com.melo.music.R.string.settings_icon_sub),
                 style = MaterialTheme.typography.bodySmall,
                 color = subtitleColor,
             )
@@ -1264,7 +1332,7 @@ private fun IconPickerSection() {
             if (current != IconPreset.DEFAULT.id) {
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    "Иконка изменится после перезапуска лаунчера",
+                    androidx.compose.ui.res.stringResource(com.melo.music.R.string.settings_icon_toast),
                     style = MaterialTheme.typography.bodySmall,
                     color = cs.primary.copy(alpha = 0.8f),
                 )

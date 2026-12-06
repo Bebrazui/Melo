@@ -88,17 +88,17 @@ fun WelcomeScreen(
         error = null
         // Шаг подтверждения кода из письма.
         if (codeStep) {
-            if (code.isBlank()) { error = "Введите код из письма"; return }
+            if (code.isBlank()) { error = com.melo.music.MeloApp.str(com.melo.music.R.string.auth_enter_code_prompt); return }
             busy = true
             scope.launch {
                 val r = onConfirmCode(pendingUserId, code)
                 busy = false
-                r.onSuccess { onSuccess() }.onFailure { error = it.message ?: "Неверный код" }
+                r.onSuccess { onSuccess() }.onFailure { error = it.message ?: com.melo.music.MeloApp.str(com.melo.music.R.string.auth_invalid_code) }
             }
             return
         }
         if (email.isBlank() || password.length < 8) {
-            error = "Введите email и пароль (минимум 8 символов)"
+            error = com.melo.music.MeloApp.str(com.melo.music.R.string.auth_email_password_min)
             return
         }
         if (register) {
@@ -107,12 +107,12 @@ fun WelcomeScreen(
                 val r = onStartRegister(email, password, name)
                 busy = false
                 r.onSuccess { pendingUserId = it; codeStep = true }
-                    .onFailure { error = it.message ?: "Не удалось зарегистрироваться" }
+                    .onFailure { error = it.message ?: com.melo.music.MeloApp.str(com.melo.music.R.string.auth_register_failed) }
             }
         } else {
             val lock = com.melo.music.auth.LoginGuard.lockedRemainingMs()
             if (lock > 0) {
-                error = "Слишком много попыток. Подождите ${formatRemaining(lock)}"
+                error = com.melo.music.MeloApp.str(com.melo.music.R.string.auth_too_many_attempts_wait, formatRemaining(lock))
                 return
             }
             busy = true
@@ -124,9 +124,9 @@ fun WelcomeScreen(
                         com.melo.music.auth.LoginGuard.recordFailure()
                         val rem = com.melo.music.auth.LoginGuard.lockedRemainingMs()
                         error = if (rem > 0) {
-                            "Слишком много попыток. Вход заблокирован на ${formatRemaining(rem)}"
+                            com.melo.music.MeloApp.str(com.melo.music.R.string.auth_too_many_attempts_locked, formatRemaining(rem))
                         } else {
-                            it.message ?: "Не удалось войти"
+                            it.message ?: com.melo.music.MeloApp.str(com.melo.music.R.string.auth_login_failed)
                         }
                     }
             }
@@ -155,11 +155,13 @@ fun WelcomeScreen(
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                when {
-                    codeStep -> "Подтверди почту"
-                    register -> "Создай аккаунт"
-                    else -> "С возвращением"
-                },
+                androidx.compose.ui.res.stringResource(
+                    when {
+                        codeStep -> com.melo.music.R.string.auth_title_confirm_email
+                        register -> com.melo.music.R.string.auth_title_create_account
+                        else -> com.melo.music.R.string.auth_title_welcome_back
+                    }
+                ),
                 style = MaterialTheme.typography.bodyLarge,
                 color = cs.onBackground.copy(alpha = 0.65f),
             )
@@ -167,7 +169,7 @@ fun WelcomeScreen(
 
             if (codeStep) {
                 Text(
-                    "Код отправлен на $email",
+                    androidx.compose.ui.res.stringResource(com.melo.music.R.string.auth_code_sent_to, email),
                     style = MaterialTheme.typography.bodySmall,
                     color = cs.onBackground.copy(alpha = 0.6f),
                     modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
@@ -175,7 +177,7 @@ fun WelcomeScreen(
                 OutlinedTextField(
                     value = code,
                     onValueChange = { code = it.filter { c -> c.isDigit() }.take(6) },
-                    label = { Text("Код из письма") },
+                    label = { Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.auth_code_label)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     shape = RoundedCornerShape(16.dp),
@@ -186,7 +188,7 @@ fun WelcomeScreen(
                     OutlinedTextField(
                         value = name,
                         onValueChange = { name = it },
-                        label = { Text("Имя (необязательно)") },
+                        label = { Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.auth_name_optional)) },
                         singleLine = true,
                         shape = RoundedCornerShape(16.dp),
                         modifier = Modifier.fillMaxWidth(),
@@ -206,7 +208,7 @@ fun WelcomeScreen(
                 OutlinedTextField(
                     value = password,
                     onValueChange = { password = it },
-                    label = { Text("Пароль") },
+                    label = { Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.auth_password_label)) },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -231,11 +233,13 @@ fun WelcomeScreen(
                     LoadingIndicator(modifier = Modifier.size(24.dp), color = cs.onPrimary)
                 } else {
                     Text(
-                        when {
-                            codeStep -> "Подтвердить"
-                            register -> "Зарегистрироваться"
-                            else -> "Войти"
-                        },
+                        androidx.compose.ui.res.stringResource(
+                            when {
+                                codeStep -> com.melo.music.R.string.auth_btn_confirm
+                                register -> com.melo.music.R.string.auth_btn_register
+                                else -> com.melo.music.R.string.auth_btn_login
+                            }
+                        ),
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
@@ -244,12 +248,12 @@ fun WelcomeScreen(
             Spacer(Modifier.height(8.dp))
             if (codeStep) {
                 TextButton(onClick = { codeStep = false; code = ""; error = null }) {
-                    Text("Изменить почту", color = cs.primary)
+                    Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.auth_change_email), color = cs.primary)
                 }
             } else {
                 TextButton(onClick = { register = !register; error = null }) {
                     Text(
-                        if (register) "Уже есть аккаунт? Войти" else "Нет аккаунта? Зарегистрируйтесь",
+                        androidx.compose.ui.res.stringResource(if (register) com.melo.music.R.string.auth_have_account else com.melo.music.R.string.auth_no_account),
                         color = cs.primary,
                     )
                 }
@@ -261,7 +265,7 @@ fun WelcomeScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f).height(1.dp).background(cs.outlineVariant.copy(alpha = 0.4f)))
                     Text(
-                        "  или  ",
+                        androidx.compose.ui.res.stringResource(com.melo.music.R.string.auth_or),
                         color = cs.onSurfaceVariant.copy(alpha = 0.7f),
                         style = MaterialTheme.typography.bodySmall,
                     )
@@ -277,7 +281,7 @@ fun WelcomeScreen(
                             val r = onGoogle()
                             busy = false
                             r.onSuccess { onSuccess() }
-                                .onFailure { error = it.message ?: "Google: не удалось" }
+                                .onFailure { error = it.message ?: com.melo.music.MeloApp.str(com.melo.music.R.string.auth_google_failed) }
                         }
                     },
                     enabled = !busy,
@@ -286,7 +290,7 @@ fun WelcomeScreen(
                 ) {
                     Icon(Icons.Rounded.Cloud, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(10.dp))
-                    Text("Войти через Google")
+                    Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.auth_btn_google))
                 }
 
                 Spacer(Modifier.height(10.dp))
@@ -297,22 +301,24 @@ fun WelcomeScreen(
                     modifier = Modifier.fillMaxWidth().height(50.dp),
                     shape = RoundedCornerShape(16.dp),
                 ) {
-                    Text("Войти через YouTube Music", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                    Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.auth_btn_youtube), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                 }
 
                 Spacer(Modifier.height(22.dp))
             }
             TextButton(onClick = onLocal, enabled = !busy) {
-                Text("Продолжить локально", color = cs.onBackground.copy(alpha = 0.55f))
+                Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.auth_btn_local), color = cs.onBackground.copy(alpha = 0.55f))
             }
 
             Spacer(Modifier.height(14.dp))
+            val consentPrefix = androidx.compose.ui.res.stringResource(com.melo.music.R.string.auth_consent_prefix)
+            val consentPolicy = androidx.compose.ui.res.stringResource(com.melo.music.R.string.auth_consent_policy)
             val consent = buildAnnotatedString {
                 withStyle(SpanStyle(color = cs.onBackground.copy(alpha = 0.5f))) {
-                    append("Продолжая, вы соглашаетесь с ")
+                    append(consentPrefix)
                 }
                 withStyle(SpanStyle(color = MaterialTheme.colorScheme.primary)) {
-                    append("Политикой конфиденциальности")
+                    append(consentPolicy)
                 }
             }
             Text(
@@ -336,5 +342,5 @@ private fun formatRemaining(ms: Long): String {
     val totalMin = (ms / 60000).toInt()
     val h = totalMin / 60
     val m = totalMin % 60
-    return if (h > 0) "$h ч $m мин" else "$m мин"
+    return if (h > 0) com.melo.music.MeloApp.str(com.melo.music.R.string.time_hours_min, h, m) else com.melo.music.MeloApp.str(com.melo.music.R.string.time_min, m)
 }

@@ -101,7 +101,7 @@ object UpdateManager {
     suspend fun checkForUpdates(context: Context, manual: Boolean = false): UpdateInfo? = withContext(Dispatchers.IO) {
         if (isChecking) return@withContext availableUpdate
         isChecking = true
-        lastCheckStatus = "Проверка обновлений..."
+        lastCheckStatus = com.melo.music.MeloApp.str(com.melo.music.R.string.upd_checking)
         MeloLog.d(TAG, "Запуск проверки обновлений (manual=$manual)...")
 
         var jsonBody: String? = null
@@ -137,7 +137,7 @@ object UpdateManager {
         }
 
         if (jsonBody == null) {
-            lastCheckStatus = "Не удалось проверить обновления"
+            lastCheckStatus = com.melo.music.MeloApp.str(com.melo.music.R.string.upd_check_failed)
             isChecking = false
             return@withContext null
         }
@@ -147,7 +147,7 @@ object UpdateManager {
             val remoteCode = json.optInt("versionCode", 0)
             val remoteName = json.optString("versionName", "").removePrefix("v")
             val apkUrl = json.optString("apkUrl", FALLBACK_APK_URL).ifBlank { FALLBACK_APK_URL }
-            val changelog = json.optString("changelog", "Улучшения стабильности и исправления ошибок")
+            val changelog = json.optString("changelog", com.melo.music.MeloApp.str(com.melo.music.R.string.upd_default_changelog))
             val sha256 = json.optString("sha256", "")
 
             val currentCode = BuildConfig.VERSION_CODE
@@ -165,7 +165,7 @@ object UpdateManager {
             }
 
             if (!isNewer) {
-                lastCheckStatus = "У вас последняя версия ($currentName)"
+                lastCheckStatus = com.melo.music.MeloApp.str(com.melo.music.R.string.upd_latest_version, currentName)
                 availableUpdate = null
                 isChecking = false
                 MeloLog.d(TAG, "Текущая версия $currentName ($currentCode) актуальна. На сервере: $remoteName ($remoteCode)")
@@ -184,19 +184,19 @@ object UpdateManager {
             if (!manual && isVersionIgnored(context, remoteCode, info.versionName)) {
                 MeloLog.d(TAG, "Обновление ${info.versionName} пропущено, так как пользователь выбрал 'Не показывать больше'")
                 availableUpdate = null
-                lastCheckStatus = "Доступно обновление ${info.versionName} (скрыто)"
+                lastCheckStatus = com.melo.music.MeloApp.str(com.melo.music.R.string.upd_available_hidden, info.versionName)
                 isChecking = false
                 return@withContext null
             }
 
             availableUpdate = info
-            lastCheckStatus = "Доступна версия ${info.versionName}"
+            lastCheckStatus = com.melo.music.MeloApp.str(com.melo.music.R.string.upd_available, info.versionName)
             MeloLog.d(TAG, "Найдено обновление: ${info.versionName} ($remoteCode)")
             isChecking = false
             info
         } catch (e: Exception) {
             MeloLog.e(TAG, "Ошибка парсинга version.json: ${e.message}", e)
-            lastCheckStatus = "Ошибка проверки обновлений"
+            lastCheckStatus = com.melo.music.MeloApp.str(com.melo.music.R.string.upd_check_error)
             isChecking = false
             null
         }
@@ -213,8 +213,9 @@ object UpdateManager {
         if (isDownloading) return@withContext false
         isDownloading = true
         downloadProgress = 0f
-        downloadStatusText = "Подключение к серверу..."
-        onProgress("Подключение к серверу...", 0.05f)
+        val connectingMsg = com.melo.music.MeloApp.str(com.melo.music.R.string.upd_connecting)
+        downloadStatusText = connectingMsg
+        onProgress(connectingMsg, 0.05f)
 
         val apkFile = File(context.cacheDir, "melo_update.apk")
         if (apkFile.exists()) apkFile.delete()
@@ -227,7 +228,7 @@ object UpdateManager {
 
             httpClient.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) {
-                    val err = "Ошибка загрузки: HTTP ${resp.code}"
+                    val err = com.melo.music.MeloApp.str(com.melo.music.R.string.upd_download_http_error, resp.code)
                     downloadStatusText = err
                     onProgress(err, 0f)
                     isDownloading = false
@@ -235,7 +236,7 @@ object UpdateManager {
                 }
 
                 val body = resp.body ?: run {
-                    downloadStatusText = "Пустой ответ сервера"
+                    downloadStatusText = com.melo.music.MeloApp.str(com.melo.music.R.string.upd_empty_server_response)
                     isDownloading = false
                     return@withContext false
                 }
@@ -253,7 +254,7 @@ object UpdateManager {
                             val frac = if (totalBytes > 0) (downloadedBytes.toFloat() / totalBytes).coerceIn(0f, 1f) else 0.5f
                             downloadProgress = frac
                             val pct = (frac * 100).toInt()
-                            val msg = "Скачивание: $pct%"
+                            val msg = com.melo.music.MeloApp.str(com.melo.music.R.string.upd_downloading_pct, pct)
                             downloadStatusText = msg
                             onProgress(msg, frac)
                         }
@@ -262,36 +263,38 @@ object UpdateManager {
             }
 
             if (!apkFile.exists() || apkFile.length() == 0L) {
-                downloadStatusText = "Файл APK пуст или не сохранён"
+                downloadStatusText = com.melo.music.MeloApp.str(com.melo.music.R.string.upd_apk_empty)
                 isDownloading = false
                 return@withContext false
             }
 
             // Проверка SHA256 если предоставлен
             if (info.sha256.isNotBlank()) {
-                downloadStatusText = "Проверка целостности..."
-                onProgress("Проверка целостности...", 0.98f)
+                val verifyingMsg = com.melo.music.MeloApp.str(com.melo.music.R.string.upd_verifying)
+                downloadStatusText = verifyingMsg
+                onProgress(verifyingMsg, 0.98f)
                 val calculatedSha = calculateSha256(apkFile)
                 if (!calculatedSha.equals(info.sha256, ignoreCase = true)) {
                     MeloLog.e(TAG, "SHA256 не совпал! Ожидался: ${info.sha256}, вычислен: $calculatedSha")
                     apkFile.delete()
-                    downloadStatusText = "Ошибка контрольной суммы"
+                    downloadStatusText = com.melo.music.MeloApp.str(com.melo.music.R.string.upd_checksum_error)
                     isDownloading = false
                     return@withContext false
                 }
             }
 
-            downloadStatusText = "Запуск установки..."
-            onProgress("Запуск установки...", 1f)
+            val launchingMsg = com.melo.music.MeloApp.str(com.melo.music.R.string.upd_launching_installer)
+            downloadStatusText = launchingMsg
+            onProgress(launchingMsg, 1f)
             val installed = withContext(Dispatchers.Main) {
                 installApk(context, apkFile)
             }
 
             if (!installed) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !canInstallApk(context)) {
-                    downloadStatusText = "Требуется разрешение на установку приложений"
+                    downloadStatusText = com.melo.music.MeloApp.str(com.melo.music.R.string.upd_install_permission_required)
                 } else {
-                    downloadStatusText = "Не удалось запустить установщик"
+                    downloadStatusText = com.melo.music.MeloApp.str(com.melo.music.R.string.upd_installer_launch_failed)
                 }
             }
 
@@ -299,7 +302,7 @@ object UpdateManager {
             installed
         } catch (e: Exception) {
             MeloLog.e(TAG, "Ошибка скачивания APK: ${e.message}", e)
-            downloadStatusText = "Ошибка скачивания: ${e.message}"
+            downloadStatusText = com.melo.music.MeloApp.str(com.melo.music.R.string.upd_download_error, e.message ?: "")
             apkFile.delete()
             isDownloading = false
             false
@@ -402,7 +405,7 @@ object UpdateManager {
                         val bodyStr = resp.body?.string() ?: return@use
                         val json = JSONObject(bodyStr)
                         val tag = json.optString("tag_name", "").removePrefix("v")
-                        val bodyText = json.optString("body", "Новая версия на GitHub")
+                        val bodyText = json.optString("body", com.melo.music.MeloApp.str(com.melo.music.R.string.upd_default_github_notes))
                         val assets = json.optJSONArray("assets")
                         var apkUrl: String? = null
                         if (assets != null) {

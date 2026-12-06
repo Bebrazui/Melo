@@ -71,7 +71,7 @@ object Recommender {
                 .take(12)
             if (filtered.size >= 3) {
                 val artistTitle = seed.uploader?.removeSuffix(" - Topic")?.removeSuffix(" - topic") ?: artist
-                shelves.add("Похоже на $artistTitle" to filtered)
+                shelves.add(com.melo.music.MeloApp.str(com.melo.music.R.string.rec_similar_to, artistTitle) to filtered)
             }
         }
 
@@ -91,7 +91,7 @@ object Recommender {
 
         // 3) Если данных о вкусе ещё мало — отдаём нейтральные качественные подборки
         if (shelves.isEmpty()) {
-            val neutralSeeds = listOf("популярные новинки музыки", "electronic synthwave chill", "rock indie alternative")
+            val neutralSeeds = listOf(com.melo.music.MeloApp.str(com.melo.music.R.string.rec_neutral_seed_1), "electronic synthwave chill", "rock indie alternative")
             for (seed in neutralSeeds) {
                 val raw = runCatching { onLoadShelf(seed) }.getOrDefault(emptyList())
                 val filtered = raw.filter { it.url !in bannedUrls }.take(10)

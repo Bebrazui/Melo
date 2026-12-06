@@ -350,13 +350,13 @@ fun PlayerScreen(
             text = {
                 Column {
                     if (time.isNotBlank()) {
-                        Text("Время: $time", style = MaterialTheme.typography.bodySmall)
+                        Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.debug_time, time), style = MaterialTheme.typography.bodySmall)
                         Spacer(Modifier.height(8.dp))
                     }
-                    Text("Логи сохранены:", style = MaterialTheme.typography.bodyMedium)
+                    Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.debug_logs_saved), style = MaterialTheme.typography.bodyMedium)
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        path ?: "не удалось сохранить",
+                        path ?: androidx.compose.ui.res.stringResource(com.melo.music.R.string.debug_logs_save_failed),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary,
                     )
@@ -376,7 +376,8 @@ fun PlayerScreen(
     val recommendationsTitle = remember {
         val c = Locale.getDefault().country
         val name = if (c.isBlank()) null else Locale("", c).getDisplayCountry(Locale.getDefault())
-        if (name.isNullOrBlank()) "Популярное" else "Популярное · $name"
+        if (name.isNullOrBlank()) context.getString(com.melo.music.R.string.popular_title)
+        else context.getString(com.melo.music.R.string.popular_region_title, name)
     }
 
     val scope = rememberCoroutineScope()
@@ -393,6 +394,9 @@ fun PlayerScreen(
     // Экран входа: при первом запуске обязателен (не закрыть), из «Аккаунта» — закрываемый.
     var authVisible by remember { mutableStateOf(!com.melo.music.settings.AppSettings.seenWelcome) }
     var authDismissible by remember { mutableStateOf(false) }
+    var languagePickerVisible by remember {
+        mutableStateOf(com.melo.music.settings.AppSettings.seenWelcome && !com.melo.music.settings.AppSettings.hasChosenLanguage)
+    }
     val history by HistoryManager.historyFlow.collectAsState()
     val query by searchVm.query.collectAsState()
     val ghostSuggestion by searchVm.ghostSuggestion.collectAsState()
@@ -647,7 +651,7 @@ fun PlayerScreen(
     fun runSearch(overrideQuery: String? = null) {
         val q = (overrideQuery ?: query).trim()
         if (q.isEmpty()) return
-        listTitle = "Результаты: $q"
+        listTitle = context.getString(com.melo.music.R.string.search_results_title, q)
         searchVm.runSearch(
             overrideQuery = overrideQuery,
             onSearch = onSearch,
@@ -813,9 +817,9 @@ fun PlayerScreen(
                     }
                     if (resolvingUrl == item.url) {
                         listError = when {
-                            isCopyright -> "Трек удалён правообладателем"
-                            isAgeRestricted -> "Трек 18+. Войдите в аккаунт Google в настройках Melo"
-                            else -> "Не удалось воспроизвести: ${it.message}"
+                            isCopyright -> context.getString(com.melo.music.R.string.err_copyright_removed)
+                            isAgeRestricted -> context.getString(com.melo.music.R.string.err_age_restricted)
+                            else -> context.getString(com.melo.music.R.string.err_playback_failed, it.message ?: "")
                         }
                     }
                     // Если трек в волне «Sea» не смог зарезолвиться — автоматически пропускаем его на следующий!
@@ -910,7 +914,7 @@ fun PlayerScreen(
             val batch = buildSeaBatch(seedTrack, exclude)
             seaLoading = false
             if (batch.isEmpty()) {
-                listError = "Не удалось запустить волну — попробуй другой трек"
+                listError = context.getString(com.melo.music.R.string.err_wave_failed)
                 return@launch
             }
             seaActive = true
@@ -1141,7 +1145,7 @@ fun PlayerScreen(
                             }
 
                             searchError != null && searchResults.isEmpty() -> Text(
-                                text = "Ошибка: $searchError",
+                                text = androidx.compose.ui.res.stringResource(com.melo.music.R.string.err_generic, searchError ?: ""),
                                 color = MaterialTheme.colorScheme.error,
                                 modifier = Modifier.padding(top = searchInset + 12.dp, start = 20.dp, end = 20.dp),
                             )
@@ -1241,8 +1245,8 @@ fun PlayerScreen(
                     if (likedList.isEmpty()) {
                         Placeholder(
                             icon = Icons.Rounded.Favorite,
-                            title = "Избранное",
-                            subtitle = "Лайкнутые треки появятся здесь",
+                            title = androidx.compose.ui.res.stringResource(com.melo.music.R.string.favorites_title),
+                            subtitle = androidx.compose.ui.res.stringResource(com.melo.music.R.string.favorites_empty_subtitle),
                         )
                     } else {
                         LazyColumn(
@@ -1622,10 +1626,16 @@ fun PlayerScreen(
             onLocal = {
                 com.melo.music.settings.AppSettings.setSeenWelcome()
                 authVisible = false
+                if (!com.melo.music.settings.AppSettings.hasChosenLanguage) {
+                    languagePickerVisible = true
+                }
             },
             onSuccess = {
                 com.melo.music.settings.AppSettings.setSeenWelcome()
                 authVisible = false
+                if (!com.melo.music.settings.AppSettings.hasChosenLanguage) {
+                    languagePickerVisible = true
+                }
             },
             onClose = if (authDismissible) {
                 { authVisible = false }
@@ -1636,6 +1646,24 @@ fun PlayerScreen(
         )
     }
 
+    AnimatedVisibility(
+        visible = languagePickerVisible,
+        enter = fadeIn(tween(240)) + scaleIn(tween(240, easing = Motion.EmphasizedDecelerate), initialScale = 0.94f),
+        exit = fadeOut(tween(180)) + scaleOut(tween(180), targetScale = 0.94f),
+    ) {
+        LanguagePickerScreen(
+            onSelected = { lang ->
+                val prev = com.melo.music.util.LocaleHelper.resolveLangCode(context)
+                com.melo.music.settings.AppSettings.updateAppLanguage(lang)
+                com.melo.music.settings.AppSettings.setLanguageChosen(true)
+                languagePickerVisible = false
+                if (lang != prev) {
+                    (context as? android.app.Activity)?.recreate()
+                }
+            },
+        )
+    }
+
     if (activeSheet is ActivePlayerSheet.YouTubeLogin) {
         com.melo.music.ui.auth.GoogleLoginBottomSheet(
             onDismiss = { activeSheet = null },
@@ -1643,6 +1671,9 @@ fun PlayerScreen(
                 activeSheet = null
                 com.melo.music.settings.AppSettings.setSeenWelcome()
                 authVisible = false
+                if (!com.melo.music.settings.AppSettings.hasChosenLanguage) {
+                    languagePickerVisible = true
+                }
                 // Автоматически запускаем синк в фоне
                 scope.launch {
                     com.melo.music.sync.YouTubeSyncManager.syncLibrary(context)

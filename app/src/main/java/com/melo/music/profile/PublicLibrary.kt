@@ -52,7 +52,7 @@ object PublicLibrary {
                     if (tracks.isEmpty()) return@runCatching null
                     RemotePlaylist(
                         id = doc.id,
-                        name = doc.data["name"] as? String ?: "Плейлист",
+                        name = doc.data["name"] as? String ?: com.melo.music.MeloApp.str(com.melo.music.R.string.default_playlist_name),
                         tracks = tracks,
                     )
                 }.getOrNull()

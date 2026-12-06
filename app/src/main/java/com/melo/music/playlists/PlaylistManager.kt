@@ -106,7 +106,7 @@ object PlaylistManager {
     fun create(name: String): Playlist {
         val playlist = Playlist(
             id = System.currentTimeMillis().toString(),
-            name = name.trim().ifBlank { "Без названия" },
+            name = name.trim().ifBlank { com.melo.music.MeloApp.str(com.melo.music.R.string.default_untitled) },
             tracks = emptyList(),
         )
         inMemoryPlaylists.add(playlist)

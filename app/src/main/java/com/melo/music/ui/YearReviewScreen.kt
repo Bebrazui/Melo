@@ -139,7 +139,7 @@ private fun YearReviewEmptyState(year: Int, onClose: () -> Unit) {
     ) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             IconButton(onClick = onClose) {
-                Icon(Icons.Rounded.Close, contentDescription = "Закрыть", tint = cs.onBackground)
+                Icon(Icons.Rounded.Close, contentDescription = androidx.compose.ui.res.stringResource(com.melo.music.R.string.action_close), tint = cs.onBackground)
             }
         }
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -147,14 +147,14 @@ private fun YearReviewEmptyState(year: Int, onClose: () -> Unit) {
                 Icon(Icons.Rounded.Insights, contentDescription = null, tint = cs.onSurfaceVariant, modifier = Modifier.size(48.dp))
                 Spacer(Modifier.height(14.dp))
                 Text(
-                    text = "Пока мало данных для итогов $year",
+                    text = androidx.compose.ui.res.stringResource(com.melo.music.R.string.yr_low_data_title, year),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = cs.onBackground,
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "Послушайте несколько треков или добавьте любимые в избранное",
+                    text = androidx.compose.ui.res.stringResource(com.melo.music.R.string.yr_low_data_sub),
                     style = MaterialTheme.typography.bodyMedium,
                     color = cs.onSurfaceVariant,
                 )
@@ -291,7 +291,7 @@ internal fun YearReviewStories(
                     color = activeColors.content.copy(alpha = 0.85f),
                 )
                 IconButton(onClick = onClose, modifier = Modifier.size(36.dp)) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Закрыть", tint = activeColors.content)
+                    Icon(Icons.Rounded.Close, contentDescription = androidx.compose.ui.res.stringResource(com.melo.music.R.string.action_close), tint = activeColors.content)
                 }
             }
         }
@@ -472,14 +472,14 @@ private fun SlideIntro(
             RevealBlock(visible = step2) {
                 Column {
                     Text(
-                        text = "Твой звук\nэтого года",
+                        text = androidx.compose.ui.res.stringResource(com.melo.music.R.string.yr_hero_title),
                         style = MaterialTheme.typography.displayMedium.copy(fontSize = 44.sp, lineHeight = 46.sp, letterSpacing = (-1.2).sp),
                         fontWeight = FontWeight.Black,
                         color = palette.content,
                     )
                     Spacer(Modifier.height(12.dp))
                     Text(
-                        text = "Активный хронометраж, ротация артистов, плотность повторов и распределение источников",
+                        text = androidx.compose.ui.res.stringResource(com.melo.music.R.string.yr_hero_sub),
                         style = MaterialTheme.typography.bodyLarge,
                         color = palette.content.copy(alpha = 0.78f),
                     )
@@ -502,7 +502,7 @@ private fun SlideIntro(
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Text(
-                            text = "Смотреть итоги",
+                            text = androidx.compose.ui.res.stringResource(com.melo.music.R.string.yr_view_review),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = palette.onAccent,
@@ -552,12 +552,12 @@ private fun SlideMinutes(
                     ) {
                         Icon(Icons.Rounded.Schedule, contentDescription = null, tint = palette.content, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Время в звуке", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = palette.content)
+                        Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.yr_time_in_sound), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = palette.content)
                     }
                 }
                 if (hours > 0) {
                     Text(
-                        text = "~$hours ч",
+                        text = androidx.compose.ui.res.stringResource(com.melo.music.R.string.yr_approx_hours, hours),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Black,
                         color = palette.content,
@@ -587,7 +587,7 @@ private fun SlideMinutes(
                         color = palette.onAccent,
                     )
                     Text(
-                        text = "минут музыки",
+                        text = androidx.compose.ui.res.stringResource(com.melo.music.R.string.yr_minutes_of_music),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.ExtraBold,
                         color = palette.onAccent.copy(alpha = 0.88f),
@@ -613,7 +613,7 @@ private fun SlideMinutes(
                             verticalArrangement = Arrangement.Center,
                         ) {
                             Text("${summary.totalPlays}", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, color = palette.content)
-                            Text("Прослушиваний", style = MaterialTheme.typography.labelMedium, color = palette.content.copy(alpha = 0.78f))
+                            Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.yr_plays), style = MaterialTheme.typography.labelMedium, color = palette.content.copy(alpha = 0.78f))
                         }
                     }
                     Surface(
@@ -626,7 +626,7 @@ private fun SlideMinutes(
                             verticalArrangement = Arrangement.Center,
                         ) {
                             Text("${summary.uniqueTracksCount}", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, color = palette.content)
-                            Text("Разных треков", style = MaterialTheme.typography.labelMedium, color = palette.content.copy(alpha = 0.78f))
+                            Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.yr_unique_tracks), style = MaterialTheme.typography.labelMedium, color = palette.content.copy(alpha = 0.78f))
                         }
                     }
                 }
@@ -640,7 +640,7 @@ private fun SlideMinutes(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text("Сохранено в любимое", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = palette.content)
+                        Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.yr_saved_favorites), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = palette.content)
                         Text("${summary.favoritesCount}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black, color = palette.content)
                     }
                 }
@@ -679,7 +679,7 @@ private fun SlideArtists(
                 ) {
                     Icon(Icons.Rounded.Person, contentDescription = null, tint = palette.content, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Артист года", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = palette.content)
+                    Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.yr_artist_of_year), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = palette.content)
                 }
             }
         }
@@ -733,7 +733,7 @@ private fun SlideArtists(
                     if (top.playsCount > 0) {
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = "${top.playsCount} прослушиваний за год",
+                            text = androidx.compose.ui.res.stringResource(com.melo.music.R.string.yr_artist_plays_year, top.playsCount),
                             style = MaterialTheme.typography.titleSmall,
                             color = palette.content.copy(alpha = 0.78f),
                         )
@@ -787,7 +787,7 @@ private fun SlideArtists(
                                 )
                                 if (artist.playsCount > 0) {
                                     Text(
-                                        text = "${artist.playsCount} раз",
+                                        text = androidx.compose.ui.res.stringResource(com.melo.music.R.string.yr_times_short, artist.playsCount),
                                         style = MaterialTheme.typography.labelMedium,
                                         color = palette.content.copy(alpha = 0.75f),
                                     )
@@ -826,7 +826,7 @@ private fun SlideTracks(
                 ) {
                     Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = palette.content, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Трек на повторе", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = palette.content)
+                    Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.yr_track_on_repeat), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = palette.content)
                 }
             }
         }
@@ -902,7 +902,7 @@ private fun SlideTracks(
                                 ) {
                                     Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = palette.onAccent)
                                     Spacer(Modifier.width(6.dp))
-                                    Text("Включить №1", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = palette.onAccent)
+                                    Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.yr_play_top_1), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = palette.onAccent)
                                 }
                             }
                         }
@@ -987,11 +987,11 @@ private fun SlideTaste(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.GraphicEq, contentDescription = null, tint = palette.accent, modifier = Modifier.size(22.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Профиль ротации", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = palette.accent)
+                    Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.yr_rotation_profile), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = palette.accent)
                 }
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    text = "Вкусовые\nпредпочтения",
+                    text = androidx.compose.ui.res.stringResource(com.melo.music.R.string.yr_taste_profile),
                     style = MaterialTheme.typography.displaySmall.copy(fontSize = 38.sp, lineHeight = 40.sp, letterSpacing = (-0.8).sp),
                     fontWeight = FontWeight.Black,
                     color = palette.content,
@@ -1002,7 +1002,7 @@ private fun SlideTaste(
                     val sec = summary.avgTrackDurationSec % 60
                     Surface(shape = CircleShape, color = palette.surfaceTile) {
                         Text(
-                            text = "Средний трек · %d:%02d".format(m, sec),
+                            text = androidx.compose.ui.res.stringResource(com.melo.music.R.string.yr_avg_track, m, sec),
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.SemiBold,
                             color = palette.content,
@@ -1057,7 +1057,7 @@ private fun SlideTaste(
             RevealBlock(visible = step3) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "Распределение по платформам",
+                        text = androidx.compose.ui.res.stringResource(com.melo.music.R.string.yr_platforms_title),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
                         color = palette.content.copy(alpha = 0.7f),
@@ -1069,7 +1069,7 @@ private fun SlideTaste(
                             Source.BANDCAMP -> "Bandcamp"
                             Source.DEEZER -> "Deezer"
                             Source.TIDAL -> "Tidal"
-                            Source.LOCAL -> "Локальные файлы"
+                            Source.LOCAL -> androidx.compose.ui.res.stringResource(com.melo.music.R.string.yr_local_files)
                         }
                         val barAnim by animateFloatAsState(
                             targetValue = if (step3) share.percent / 100f else 0f,

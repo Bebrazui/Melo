@@ -183,7 +183,7 @@ fun cleanTrackTitle(rawTitle: String, rawUploader: String? = null): String {
 }
 
 class TrackCopyrightException(
-    message: String = "Трек удалён правообладателем",
+    message: String = com.melo.music.MeloApp.str(com.melo.music.R.string.err_copyright_removed),
     cause: Throwable? = null,
 ) : Exception(message, cause)
 
@@ -350,7 +350,7 @@ object Extractor {
                                     }
                                 }
                             }
-                            throw IllegalStateException("SoundCloud: аудио поток трека недоступен")
+                            throw IllegalStateException(com.melo.music.MeloApp.str(com.melo.music.R.string.err_sc_stream_unavailable))
                         }
                     }
 
@@ -367,13 +367,13 @@ object Extractor {
                                 msg.contains("dmca")
                             if (isExplicitCopyright) {
                                 com.melo.music.util.FileLog.e("MeloExtract", "Track blocked by copyright: $url")
-                                throw TrackCopyrightException("Трек удалён правообладателем", e)
+                                throw TrackCopyrightException(com.melo.music.MeloApp.str(com.melo.music.R.string.err_copyright_removed), e)
                             }
                             com.melo.music.util.FileLog.e("MeloExtract", "NewPipe resolve failed for $url: ${e.message}")
                             throw e
                         }
                     } else {
-                        throw IllegalStateException("Неподдерживаемый URL источника: $url")
+                        throw IllegalStateException(com.melo.music.MeloApp.str(com.melo.music.R.string.err_unsupported_source_url, url))
                     }
                     if (!preferProgressive) {
                         streamCache.put(url, resolved)

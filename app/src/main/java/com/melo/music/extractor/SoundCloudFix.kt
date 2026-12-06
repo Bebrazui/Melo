@@ -491,7 +491,7 @@ object SoundCloudFix {
                     list.add(
                         TrackItem(
                             title = cleanArtistName(username) ?: username,
-                            uploader = "Исполнитель",
+                            uploader = com.melo.music.MeloApp.str(com.melo.music.R.string.default_artist_name),
                             url = if (permalink.isNotBlank()) permalink else "artist:$username",
                             durationSeconds = 0,
                             thumbnailUrl = avatar,

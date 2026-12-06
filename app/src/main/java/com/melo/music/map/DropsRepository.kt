@@ -130,7 +130,8 @@ object DropsRepository {
     /** Пожаловаться на пин: создаёт запись в reports и локально скрывает его. */
     suspend fun report(drop: MapDrop, reason: String): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
-            val uid = AppwriteService.userId ?: AppwriteService.ensureSession() ?: error("Нет сессии")
+            val uid = AppwriteService.userId ?: AppwriteService.ensureSession()
+                ?: error(com.melo.music.MeloApp.str(com.melo.music.R.string.err_no_session))
             AppwriteService.databases.createDocument(
                 databaseId = AppwriteService.DATABASE_ID,
                 collectionId = AppwriteService.COLLECTION_REPORTS,
@@ -169,7 +170,7 @@ object DropsRepository {
             id = id,
             lat = (d["lat"] as Number).toDouble(),
             lng = (d["lng"] as Number).toDouble(),
-            title = d["title"] as? String ?: "Трек",
+            title = d["title"] as? String ?: com.melo.music.MeloApp.str(com.melo.music.R.string.default_track_title),
             artist = (d["artist"] as? String)?.ifBlank { null },
             thumbnailUrl = (d["thumbnailUrl"] as? String)?.ifBlank { null },
             sourceUrl = d["sourceUrl"] as? String ?: return@runCatching null,
@@ -185,7 +186,7 @@ object DropsRepository {
         lat: Double, lng: Double, track: TrackItem, caption: String,
     ): MapDrop = withContext(Dispatchers.IO) {
         val uid = AppwriteService.userId ?: AppwriteService.ensureSession()
-            ?: error("Нет сессии")
+            ?: error(com.melo.music.MeloApp.str(com.melo.music.R.string.err_no_session))
         val data = mapOf(
             "lat" to lat,
             "lng" to lng,

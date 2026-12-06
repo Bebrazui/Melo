@@ -339,7 +339,7 @@ internal fun PlaylistScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         IconButton(onClick = onClose) {
-                            Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Закрыть", tint = white)
+                            Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = androidx.compose.ui.res.stringResource(com.melo.music.R.string.action_close), tint = white)
                         }
                     }
                     Spacer(Modifier.height(4.dp))
@@ -387,7 +387,7 @@ internal fun PlaylistScreen(
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        text = "${tracks.size} треков",
+                        text = androidx.compose.ui.res.stringResource(com.melo.music.R.string.tracks_count, tracks.size),
                         style = MaterialTheme.typography.bodyMedium,
                         color = white.copy(alpha = 0.75f),
                     )
@@ -404,7 +404,7 @@ internal fun PlaylistScreen(
                             ) {
                                 Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
                                 Spacer(Modifier.width(8.dp))
-                                Text("Слушать")
+                                Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.action_listen))
                             }
                             FilledTonalIconButton(
                                 onClick = {
@@ -413,7 +413,7 @@ internal fun PlaylistScreen(
                                 },
                                 shape = RoundedCornerShape(16.dp),
                             ) {
-                                Icon(Icons.Rounded.Shuffle, contentDescription = "Перемешать")
+                                Icon(Icons.Rounded.Shuffle, contentDescription = androidx.compose.ui.res.stringResource(com.melo.music.R.string.cd_shuffle))
                             }
                         }
                     }
@@ -430,7 +430,7 @@ internal fun PlaylistScreen(
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            text = "Плейлист пуст.\nДобавляй треки через «···» на карточке любого трека.",
+                            text = androidx.compose.ui.res.stringResource(com.melo.music.R.string.playlist_empty_hint),
                             color = white.copy(alpha = 0.7f),
                             textAlign = TextAlign.Center,
                             style = MaterialTheme.typography.bodyLarge,
@@ -480,14 +480,14 @@ internal fun FavoritesHeader(
             modifier = Modifier.align(Alignment.BottomStart).padding(20.dp),
         ) {
             Text(
-                "Избранное",
+                androidx.compose.ui.res.stringResource(com.melo.music.R.string.favorites_title),
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
                 color = Color.White,
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                text = "${tracks.size} треков" + (topArtist?.let { " · $it" } ?: ""),
+                text = androidx.compose.ui.res.stringResource(com.melo.music.R.string.tracks_count, tracks.size) + (topArtist?.let { " · $it" } ?: ""),
                 style = MaterialTheme.typography.bodyMedium,
                 color = Color.White.copy(alpha = 0.8f),
                 maxLines = 1,
@@ -504,13 +504,13 @@ internal fun FavoritesHeader(
                 ) {
                     Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Слушать")
+                    Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.action_listen))
                 }
                 FilledTonalIconButton(
                     onClick = onShuffle,
                     modifier = Modifier.m3ePress(pressedScale = 0.88f, defaultRadius = 24.dp, pressedRadius = 12.dp),
                 ) {
-                    Icon(Icons.Rounded.Shuffle, contentDescription = "Перемешать")
+                    Icon(Icons.Rounded.Shuffle, contentDescription = androidx.compose.ui.res.stringResource(com.melo.music.R.string.cd_shuffle))
                 }
                 FilledTonalIconButton(
                     onClick = onDownloadAll,
@@ -518,7 +518,7 @@ internal fun FavoritesHeader(
                 ) {
                     Icon(
                         Icons.Rounded.DownloadForOffline,
-                        contentDescription = "Скачать всё",
+                        contentDescription = androidx.compose.ui.res.stringResource(com.melo.music.R.string.cd_download_all),
                     )
                 }
                 FilledTonalIconButton(
@@ -527,12 +527,12 @@ internal fun FavoritesHeader(
                 ) {
                     Icon(
                         if (pub) Icons.Rounded.Public else Icons.Rounded.Lock,
-                        contentDescription = if (pub) "Открыто" else "Закрыто",
+                        contentDescription = androidx.compose.ui.res.stringResource(if (pub) com.melo.music.R.string.cd_public else com.melo.music.R.string.cd_private),
                     )
                 }
             }
             Text(
-                if (pub) "Лайки видны другим" else "Лайки скрыты",
+                androidx.compose.ui.res.stringResource(if (pub) com.melo.music.R.string.likes_public_hint else com.melo.music.R.string.likes_private_hint),
                 style = MaterialTheme.typography.bodySmall,
                 color = Color.White.copy(alpha = 0.7f),
                 modifier = Modifier.padding(top = 8.dp),
@@ -575,7 +575,7 @@ internal fun sourceLabel(source: Source): String = when (source) {
     Source.BANDCAMP -> "Bandcamp"
     Source.DEEZER -> "Deezer"
     Source.TIDAL -> "Tidal"
-    Source.LOCAL -> "На устройстве"
+    Source.LOCAL -> com.melo.music.MeloApp.str(com.melo.music.R.string.source_local)
 }
 
 @Composable
@@ -613,7 +613,7 @@ internal fun SourceBadge(source: Source, modifier: Modifier = Modifier) {
         )
         Source.LOCAL -> Icon(
             imageVector = Icons.Rounded.DownloadForOffline,
-            contentDescription = "На устройстве",
+            contentDescription = androidx.compose.ui.res.stringResource(com.melo.music.R.string.source_local),
             tint = Color(0xFF35C759),
             modifier = modifier,
         )
@@ -636,15 +636,15 @@ internal fun SleepTimerControl(white: Color, accent: Color) {
         }
     }
     val label = when {
-        endOfTrack -> "До конца трека"
-        remaining > 0 -> "Сон через ${(remaining / 60000) + 1} мин"
-        else -> "Таймер сна"
+        endOfTrack -> androidx.compose.ui.res.stringResource(com.melo.music.R.string.sleep_until_track_end)
+        remaining > 0 -> androidx.compose.ui.res.stringResource(com.melo.music.R.string.sleep_in_min, ((remaining / 60000) + 1).toInt())
+        else -> androidx.compose.ui.res.stringResource(com.melo.music.R.string.sleep_timer)
     }
     Box {
         TextButton(onClick = { menuOpen = true }) {
             Icon(
                 Icons.Rounded.Bedtime,
-                contentDescription = "Таймер сна",
+                contentDescription = androidx.compose.ui.res.stringResource(com.melo.music.R.string.sleep_timer),
                 tint = if (active) accent else white.copy(alpha = 0.85f),
                 modifier = Modifier.size(18.dp),
             )
@@ -654,7 +654,7 @@ internal fun SleepTimerControl(white: Color, accent: Color) {
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
             listOf(15, 30, 45, 60).forEach { m ->
                 DropdownMenuItem(
-                    text = { Text("$m минут") },
+                    text = { Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.sleep_minutes_item, m)) },
                     onClick = {
                         com.melo.music.playback.PlaybackService.setSleepTimerMinutes(m)
                         active = true; menuOpen = false
@@ -662,7 +662,7 @@ internal fun SleepTimerControl(white: Color, accent: Color) {
                 )
             }
             DropdownMenuItem(
-                text = { Text("До конца трека") },
+                text = { Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.sleep_until_track_end)) },
                 onClick = {
                     com.melo.music.playback.PlaybackService.setSleepEndOfTrack()
                     active = true; menuOpen = false
@@ -670,7 +670,7 @@ internal fun SleepTimerControl(white: Color, accent: Color) {
             )
             if (active) {
                 DropdownMenuItem(
-                    text = { Text("Выключить таймер") },
+                    text = { Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.sleep_turn_off)) },
                     onClick = {
                         com.melo.music.playback.PlaybackService.cancelSleepTimer()
                         active = false; menuOpen = false

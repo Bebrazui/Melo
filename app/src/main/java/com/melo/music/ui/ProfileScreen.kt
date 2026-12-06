@@ -91,7 +91,7 @@ fun Badges(isDeveloper: Boolean, isVerified: Boolean, size: Dp = 18.dp) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     Icons.Rounded.Verified,
-                    contentDescription = "Верифицирован",
+                    contentDescription = androidx.compose.ui.res.stringResource(com.melo.music.R.string.cd_verified),
                     tint = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.size(size),
                 )
@@ -108,7 +108,7 @@ fun Badges(isDeveloper: Boolean, isVerified: Boolean, size: Dp = 18.dp) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     Icons.Rounded.Build,
-                    contentDescription = "Разработчик",
+                    contentDescription = androidx.compose.ui.res.stringResource(com.melo.music.R.string.cd_developer),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(size - 2.dp),
                 )
@@ -182,7 +182,7 @@ fun UserRow(profile: MeloProfile, onClick: () -> Unit, modifier: Modifier = Modi
                 }
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    "Профиль Melo",
+                    androidx.compose.ui.res.stringResource(com.melo.music.R.string.melo_profile_title),
                     style = MaterialTheme.typography.bodySmall,
                     color = Color.White.copy(alpha = 0.65f),
                 )
@@ -221,7 +221,7 @@ fun ProfileHeaderCard() {
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        AuthManager.name ?: "Пользователь Melo",
+                        AuthManager.name ?: androidx.compose.ui.res.stringResource(com.melo.music.R.string.default_user_name),
                         style = MaterialTheme.typography.titleLarge.copy(
                             fontSize = 20.sp,
                             letterSpacing = (-0.3).sp,
@@ -234,7 +234,7 @@ fun ProfileHeaderCard() {
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    AuthManager.bio?.ifBlank { null } ?: "Расскажи о себе миру",
+                    AuthManager.bio?.ifBlank { null } ?: androidx.compose.ui.res.stringResource(com.melo.music.R.string.profile_bio_placeholder),
                     style = MaterialTheme.typography.bodyMedium,
                     color = cs.onSurfaceVariant,
                     maxLines = 2,
@@ -253,7 +253,7 @@ fun ProfileHeaderCard() {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         Icons.Rounded.Edit,
-                        contentDescription = "Редактировать профиль",
+                        contentDescription = androidx.compose.ui.res.stringResource(com.melo.music.R.string.cd_edit_profile),
                         tint = cs.onPrimaryContainer,
                         modifier = Modifier.size(20.dp),
                     )
@@ -286,7 +286,7 @@ private fun EditProfileDialog(onDismiss: () -> Unit) {
         ) {
             Column(modifier = Modifier.padding(24.dp)) {
                 Text(
-                    "Редактировать профиль",
+                    androidx.compose.ui.res.stringResource(com.melo.music.R.string.edit_profile_title),
                     style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp),
                     fontWeight = FontWeight.Bold,
                     color = Color.White,
@@ -312,13 +312,13 @@ private fun EditProfileDialog(onDismiss: () -> Unit) {
                     onClick = { picker.launch("image/*") },
                     modifier = Modifier.align(Alignment.CenterHorizontally),
                 ) {
-                    Text("Выбрать фото", fontWeight = FontWeight.SemiBold)
+                    Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.choose_photo), fontWeight = FontWeight.SemiBold)
                 }
                 Spacer(Modifier.height(12.dp))
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Имя") },
+                    label = { Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.label_name)) },
                     singleLine = true,
                     shape = RoundedCornerShape(18.dp),
                     modifier = Modifier.fillMaxWidth(),
@@ -327,13 +327,13 @@ private fun EditProfileDialog(onDismiss: () -> Unit) {
                 OutlinedTextField(
                     value = bio,
                     onValueChange = { if (it.length <= 200) bio = it },
-                    label = { Text("О себе") },
+                    label = { Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.label_bio)) },
                     shape = RoundedCornerShape(18.dp),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(22.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onDismiss, enabled = !busy) { Text("Отмена") }
+                    TextButton(onClick = onDismiss, enabled = !busy) { Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.action_cancel)) }
                     Spacer(Modifier.width(8.dp))
                     Button(
                         shape = RoundedCornerShape(20.dp),
@@ -358,7 +358,7 @@ private fun EditProfileDialog(onDismiss: () -> Unit) {
                                 color = Color.White,
                             )
                         } else {
-                            Text("Сохранить", fontWeight = FontWeight.Bold)
+                            Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.action_save), fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -407,14 +407,14 @@ fun ProfileScreen(
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = "Назад",
+                                contentDescription = androidx.compose.ui.res.stringResource(com.melo.music.R.string.cd_prev),
                                 tint = Color.White,
                             )
                         }
                     }
                     Spacer(Modifier.width(14.dp))
                     Text(
-                        "Профиль",
+                        androidx.compose.ui.res.stringResource(com.melo.music.R.string.profile_title),
                         style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp),
                         fontWeight = FontWeight.Bold,
                         color = Color.White,
@@ -482,8 +482,8 @@ fun ProfileScreen(
             if (!favs.isNullOrEmpty()) {
                 item {
                     LaneHeader(
-                        title = "${profile.name} нравится",
-                        onFull = { full = "${profile.name} — лайки" to favs },
+                        title = androidx.compose.ui.res.stringResource(com.melo.music.R.string.profile_likes_title, profile.name),
+                        onFull = { full = com.melo.music.MeloApp.str(com.melo.music.R.string.profile_likes_full, profile.name) to favs },
                     )
                 }
                 item { TrackLane(favs, onPlay) }
@@ -533,14 +533,14 @@ fun ProfileScreen(
                         }
                         Spacer(Modifier.height(16.dp))
                         Text(
-                            "Тут пока пусто",
+                            androidx.compose.ui.res.stringResource(com.melo.music.R.string.empty_here),
                             style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp),
                             fontWeight = FontWeight.Bold,
                             color = Color.White,
                         )
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            "У пользователя нет открытых плейлистов или лайков",
+                            androidx.compose.ui.res.stringResource(com.melo.music.R.string.profile_no_public_content),
                             style = MaterialTheme.typography.bodySmall,
                             color = Color.White.copy(alpha = 0.6f),
                             textAlign = TextAlign.Center,
@@ -585,7 +585,7 @@ private fun LaneHeader(title: String, onFull: () -> Unit) {
                 .clickable(onClick = onFull),
         ) {
             Text(
-                "Все",
+                androidx.compose.ui.res.stringResource(com.melo.music.R.string.action_all),
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.primary,
@@ -675,7 +675,7 @@ private fun FullTrackList(
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = "Назад",
+                            contentDescription = androidx.compose.ui.res.stringResource(com.melo.music.R.string.cd_prev),
                             tint = Color.White,
                         )
                     }

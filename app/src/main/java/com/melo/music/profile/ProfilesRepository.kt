@@ -27,7 +27,8 @@ data class MeloProfile(
  */
 object ProfilesRepository {
 
-    private const val DEFAULT_NAME = "Пользователь Melo"
+    private val DEFAULT_NAME: String
+        get() = com.melo.music.MeloApp.str(com.melo.music.R.string.default_user_name)
 
     // Кэш профилей в памяти: профиль меняется редко, а читается часто (ленты, бейджи,
     // экраны профилей) → не дёргаем сервер по кругу. TTL небольшой, чтобы видеть правки.
@@ -115,7 +116,7 @@ object ProfilesRepository {
     suspend fun uploadAvatar(context: Context, uri: Uri): String? = withContext(Dispatchers.IO) {
         runCatching {
             val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                ?: error("Не удалось прочитать файл")
+                ?: error(com.melo.music.MeloApp.str(com.melo.music.R.string.err_read_file_failed))
             val ext = when (context.contentResolver.getType(uri)) {
                 "image/png" -> "png"
                 "image/webp" -> "webp"

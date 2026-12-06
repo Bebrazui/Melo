@@ -38,7 +38,22 @@ import java.util.concurrent.TimeUnit
  */
 class MeloApp : Application(), ImageLoaderFactory {
 
+    companion object {
+        lateinit var instance: MeloApp
+            private set
+
+        fun str(@androidx.annotation.StringRes resId: Int, vararg args: Any): String {
+            val ctx = com.melo.music.util.LocaleHelper.wrap(instance)
+            return if (args.isEmpty()) ctx.getString(resId) else ctx.getString(resId, *args)
+        }
+    }
+
+    override fun attachBaseContext(base: android.content.Context) {
+        super.attachBaseContext(com.melo.music.util.LocaleHelper.wrap(base))
+    }
+
     override fun onCreate() {
+        instance = this
         super.onCreate()
         CrashHandler.install(this)
         com.melo.music.util.FileLog.init(this)

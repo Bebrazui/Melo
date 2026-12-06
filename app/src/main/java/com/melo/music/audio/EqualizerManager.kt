@@ -33,10 +33,16 @@ object EqualizerManager {
     const val MAX_GAIN_MB = 2000
 
     /** Названия пресетов реверберации (индекс = значение PresetReverb.PRESET_*). */
-    val reverbPresetNames = arrayOf(
-        "Выкл", "Малая комната", "Средняя комната",
-        "Большая комната", "Средний зал", "Большой зал", "Пластина",
-    )
+    val reverbPresetNames: Array<String>
+        get() = arrayOf(
+            com.melo.music.MeloApp.str(com.melo.music.R.string.reverb_none),
+            com.melo.music.MeloApp.str(com.melo.music.R.string.reverb_small_room),
+            com.melo.music.MeloApp.str(com.melo.music.R.string.reverb_medium_room),
+            com.melo.music.MeloApp.str(com.melo.music.R.string.reverb_large_room),
+            com.melo.music.MeloApp.str(com.melo.music.R.string.reverb_medium_hall),
+            com.melo.music.MeloApp.str(com.melo.music.R.string.reverb_large_hall),
+            com.melo.music.MeloApp.str(com.melo.music.R.string.reverb_plate),
+        )
 
     private var prefs: SharedPreferences? = null
     private var equalizer: Equalizer? = null

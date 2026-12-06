@@ -74,9 +74,10 @@ object AuthManager {
 
     /** Сохранить профиль (имя, аватар, описание) текущего пользователя. */
     suspend fun saveProfile(newName: String, newAvatarUrl: String?, newBio: String?): Result<Unit> = runCatching {
-        val uid = AppwriteService.userId ?: error("Нет сессии")
-        ProfilesRepository.upsert(uid, newName.trim().ifBlank { "Пользователь Melo" }, newAvatarUrl, newBio?.trim())
-        name = newName.trim().ifBlank { "Пользователь Melo" }
+        val uid = AppwriteService.userId ?: error(com.melo.music.MeloApp.str(com.melo.music.R.string.err_no_session))
+        val fallbackName = com.melo.music.MeloApp.str(com.melo.music.R.string.default_user_name)
+        ProfilesRepository.upsert(uid, newName.trim().ifBlank { fallbackName }, newAvatarUrl, newBio?.trim())
+        name = newName.trim().ifBlank { fallbackName }
         avatarUrl = newAvatarUrl
         bio = newBio?.trim()?.ifBlank { null }
         cacheSelf()
@@ -154,18 +155,13 @@ object AuthManager {
         } catch (e: Exception) {
             // android.util.Log.e("MeloAuth", "createExecution FAIL: ${e.javaClass.simpleName}: ${e.message}")
             throw if (e is kotlinx.coroutines.TimeoutCancellationException) {
-                Exception("Сервер входа не отвечает. Проверьте соединение/VPN и повторите.")
+                Exception(com.melo.music.MeloApp.str(com.melo.music.R.string.err_auth_server_unreachable))
             } else {
                 e
             }
         }
-        // android.util.Log.e(
-        //     "MeloAuth",
-        //     "exec status=${exec.status} code=${exec.responseStatusCode} " +
-        //         "bodyLen=${exec.responseBody.length} errors=${exec.errors.take(300)} body=${exec.responseBody.take(300)}",
-        // )
         val resp = JSONObject(exec.responseBody.ifBlank { "{}" })
-        if (!resp.optBoolean("ok")) error(resp.optString("error", "Ошибка функции (status=${exec.status})"))
+        if (!resp.optBoolean("ok")) error(resp.optString("error", com.melo.music.MeloApp.str(com.melo.music.R.string.err_function_failed, exec.status)))
         clearSession()
         account().createSession(resp.getString("userId"), resp.getString("secret"))
         refresh()

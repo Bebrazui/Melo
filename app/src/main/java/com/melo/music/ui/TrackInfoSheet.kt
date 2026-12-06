@@ -129,7 +129,7 @@ fun TrackInfoSheet(
                                 )
                                 Spacer(Modifier.width(4.dp))
                                 Text(
-                                    "В избранном",
+                                    androidx.compose.ui.res.stringResource(com.melo.music.R.string.in_favorites),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -146,7 +146,7 @@ fun TrackInfoSheet(
                     }
                 } else if (stats == null) {
                     Text(
-                        "Статистика недоступна для этого источника",
+                        androidx.compose.ui.res.stringResource(com.melo.music.R.string.stats_unavailable),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -165,8 +165,8 @@ fun TrackInfoSheet(
                         Spacer(Modifier.width(8.dp))
                         Text(
                             buildString {
-                                append("Вы слушали")
-                                if (playCount > 0) append(" $playCount раз")
+                                append(com.melo.music.MeloApp.str(com.melo.music.R.string.you_listened))
+                                if (playCount > 0) append(com.melo.music.MeloApp.str(com.melo.music.R.string.you_listened_times, playCount))
                                 if (lastPlayedAt > 0L) {
                                     append(" · ")
                                     append(SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date(lastPlayedAt)))
@@ -184,7 +184,7 @@ fun TrackInfoSheet(
                     !commentsShown -> FilledTonalButton(onClick = { commentsShown = true }) {
                         Icon(Icons.Rounded.ChatBubbleOutline, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Показать комментарии")
+                        Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.show_comments))
                     }
                     commentsLoading -> Box(Modifier.fillMaxWidth().padding(vertical = 14.dp), Alignment.Center) {
                         LoadingIndicator(modifier = Modifier.size(26.dp))
@@ -196,7 +196,7 @@ fun TrackInfoSheet(
             if (commentsShown && !commentsLoading && comments.isEmpty()) {
                 item {
                     Text(
-                        "Комментариев нет или они скрыты",
+                        androidx.compose.ui.res.stringResource(com.melo.music.R.string.no_comments_hint),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -216,8 +216,8 @@ fun TrackInfoSheet(
 
 /** Короткий формат чисел: 1234567 → «1,2 млн». */
 private fun formatViews(v: Long): String = when {
-    v >= 1_000_000 -> String.format(Locale.getDefault(), "%.1f млн", v / 1_000_000.0)
-    v >= 1_000 -> String.format(Locale.getDefault(), "%.0f тыс.", v / 1_000.0)
+    v >= 1_000_000 -> com.melo.music.MeloApp.str(com.melo.music.R.string.num_millions, v / 1_000_000.0)
+    v >= 1_000 -> com.melo.music.MeloApp.str(com.melo.music.R.string.num_thousands, v / 1_000.0)
     v > 0 -> v.toString()
     else -> "0"
 }
@@ -249,16 +249,16 @@ private fun StatsGrid(stats: TrackStats) {
             .padding(vertical = 12.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
     ) {
-        StatCell(Icons.Rounded.Visibility, formatViews(stats.viewCount), "просмотров")
+        StatCell(Icons.Rounded.Visibility, formatViews(stats.viewCount), androidx.compose.ui.res.stringResource(com.melo.music.R.string.stat_views))
         StatCell(
             Icons.Rounded.ThumbUp,
             if (stats.likeCount >= 0) formatViews(stats.likeCount) else "—",
-            "лайков",
+            androidx.compose.ui.res.stringResource(com.melo.music.R.string.stat_likes),
         )
         StatCell(
             Icons.Rounded.ChatBubbleOutline,
             if (stats.commentsCount >= 0) stats.commentsCount.toString() else "—",
-            "комментариев",
+            androidx.compose.ui.res.stringResource(com.melo.music.R.string.stat_comments),
         )
     }
 }

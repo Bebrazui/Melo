@@ -125,7 +125,7 @@ object NewPipeResolver {
                 .sortedByDescending { it.averageBitrate }
             prog + rest
         }
-        val audio = ordered.firstOrNull() ?: throw IllegalStateException("NewPipe не нашёл аудио-потоков")
+        val audio = ordered.firstOrNull() ?: throw IllegalStateException(com.melo.music.MeloApp.str(com.melo.music.R.string.err_newpipe_no_streams))
         val altUrls = ordered.drop(1).map { it.content }.distinct().take(4)
         val t3 = android.os.SystemClock.elapsedRealtime()
         val source = when {
@@ -373,7 +373,7 @@ object NewPipeResolver {
             val tracks = info.relatedItems
                 .filterIsInstance<StreamInfoItem>()
                 .map { it.toTrackItem(source) }
-            (info.name ?: "Импорт") to tracks
+            (info.name ?: com.melo.music.MeloApp.str(com.melo.music.R.string.default_import_name)) to tracks
         }
 
 
@@ -447,7 +447,7 @@ internal fun StreamInfoItem.toTrackItem(source: Source) = TrackItem(
 
 internal fun ChannelInfoItem.toArtistItem(source: Source) = TrackItem(
     title = name,
-    uploader = "Исполнитель",
+    uploader = com.melo.music.MeloApp.str(com.melo.music.R.string.default_artist_name),
     url = url,
     durationSeconds = 0,
     thumbnailUrl = fixThumb(

@@ -48,7 +48,7 @@ object YouTubeSyncManager {
         MeloLog.d("YouTubeSync", "Старт синхронизации...")
         if (!YouTubeAccountManager.isLoggedIn) {
             MeloLog.e("YouTubeSync", "Пользователь не авторизован в YouTubeAccountManager")
-            return@withContext SyncResult(0, 0, "Сначала войдите в Google аккаунт в настройках")
+            return@withContext SyncResult(0, 0, com.melo.music.MeloApp.str(com.melo.music.R.string.yt_sync_need_login))
         }
 
         val cookies = YouTubeAccountManager.getCookies()
@@ -57,7 +57,7 @@ object YouTubeSyncManager {
         try {
             InnerTubeConfig.refresh(force = false)
 
-            onProgress("Загрузка понравившихся треков...")
+            onProgress(com.melo.music.MeloApp.str(com.melo.music.R.string.yt_sync_loading_liked))
             MeloLog.d("YouTubeSync", "Запрос понравившихся треков...")
             val likedTracks = fetchLikedMusic(context)
             MeloLog.d("YouTubeSync", "Найдено понравившихся треков: ${likedTracks.size}")
@@ -73,14 +73,14 @@ object YouTubeSyncManager {
                 com.melo.music.offline.TrackDownloader.downloadAll(context, FavoritesManager.getAll())
             }
 
-            onProgress("Поиск ваших плейлистов...")
+            onProgress(com.melo.music.MeloApp.str(com.melo.music.R.string.yt_sync_loading_playlists))
             MeloLog.d("YouTubeSync", "Запрос списка плейлистов библиотеки...")
             val ytPlaylists = fetchUserPlaylists(context)
             MeloLog.d("YouTubeSync", "Найдено плейлистов: ${ytPlaylists.size}")
 
             var addedPlaylists = 0
             ytPlaylists.forEach { (name, browseId) ->
-                onProgress("Синхронизация «$name»...")
+                onProgress(com.melo.music.MeloApp.str(com.melo.music.R.string.yt_sync_playlist_progress, name))
                 MeloLog.d("YouTubeSync", "Загрузка плейлиста «$name» (id=$browseId)...")
                 val tracks = fetchPlaylistTracks(context, browseId)
                 MeloLog.d("YouTubeSync", "Плейлист «$name»: треков=${tracks.size}")
@@ -100,7 +100,7 @@ object YouTubeSyncManager {
             SyncResult(likedTracks.size, addedPlaylists)
         } catch (e: Exception) {
             MeloLog.e("YouTubeSync", "Сбой синхронизации: ${e.message}", e)
-            SyncResult(0, 0, e.message ?: "Ошибка синхронизации")
+            SyncResult(0, 0, e.message ?: com.melo.music.MeloApp.str(com.melo.music.R.string.yt_sync_error))
         }
     }
 
@@ -288,7 +288,8 @@ object YouTubeSyncManager {
                 !text.contains("plays", ignoreCase = true)
         }
 
-        val finalTitle = trackTitle?.takeIf { it.isNotBlank() } ?: "Трек"
+        val finalTitle = trackTitle?.takeIf { it.isNotBlank() }
+            ?: runCatching { com.melo.music.MeloApp.str(com.melo.music.R.string.default_track_title) }.getOrDefault("Track")
         val finalAuthor = trackAuthor?.takeIf { it.isNotBlank() && it != "." && it != "•" }
 
         return TrackItem(
@@ -356,13 +357,15 @@ object YouTubeSyncManager {
     }
 
     private fun createInnerTubeContext(): JSONObject {
+        val lang = com.melo.music.util.LocaleHelper.resolveLangCode()
+        val country = if (lang == com.melo.music.util.LocaleHelper.LANG_RU) "RU" else "US"
         return JSONObject().apply {
             put("context", JSONObject().apply {
                 put("client", JSONObject().apply {
                     put("clientName", "WEB_REMIX")
                     put("clientVersion", InnerTubeConfig.getClientVersion())
-                    put("hl", "ru")
-                    put("gl", "RU")
+                    put("hl", lang)
+                    put("gl", country)
                 })
             })
         }

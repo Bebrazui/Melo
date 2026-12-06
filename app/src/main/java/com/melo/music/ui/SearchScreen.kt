@@ -361,13 +361,13 @@ internal fun SearchBar(
             value = query,
             onValueChange = { onQueryChange(it) },
             placeholder = {
-                Text("Поиск трека или исполнителя", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.search_hint), maxLines = 1, overflow = TextOverflow.Ellipsis)
             },
             leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
             trailingIcon = {
                 if (query.isNotEmpty()) {
                     IconButton(onClick = onClear) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Очистить")
+                        Icon(Icons.Rounded.Close, contentDescription = androidx.compose.ui.res.stringResource(com.melo.music.R.string.cd_clear))
                     }
                 }
             },
@@ -545,7 +545,7 @@ internal fun SearchResultsScreen(
         contentPadding = PaddingValues(top = topInset + 4.dp, bottom = 16.dp + bottomInset),
     ) {
         if (users.isNotEmpty()) {
-            item(key = "people_header") { SectionTitle("Люди") }
+            item(key = "people_header") { SectionTitle(androidx.compose.ui.res.stringResource(com.melo.music.R.string.section_people)) }
             items(users, key = { "u_" + it.userId }) { p ->
                 Box(
                     modifier = Modifier.padding(horizontal = 16.dp),
@@ -558,7 +558,7 @@ internal fun SearchResultsScreen(
         if (hero != null) {
             item(key = "hero_" + hero.url) {
                 Column {
-                    SectionTitle("Главный результат")
+                    SectionTitle(androidx.compose.ui.res.stringResource(com.melo.music.R.string.section_top_result))
                     TopResultCard(
                         item = hero,
                         playing = nowPlayingUrl == hero.url && isPlaying,
@@ -577,7 +577,7 @@ internal fun SearchResultsScreen(
                         ) {
                             Icon(Icons.Rounded.PlayArrow, contentDescription = null)
                             Spacer(Modifier.width(6.dp))
-                            Text("Слушать")
+                            Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.action_listen))
                         }
                         OutlinedButton(
                             onClick = onShuffleAll,
@@ -586,7 +586,7 @@ internal fun SearchResultsScreen(
                         ) {
                             Icon(Icons.Rounded.Shuffle, contentDescription = null)
                             Spacer(Modifier.width(6.dp))
-                            Text("Перемешать")
+                            Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.cd_shuffle))
                         }
                     }
                 }
@@ -594,7 +594,7 @@ internal fun SearchResultsScreen(
         }
 
         if (artists.isNotEmpty()) {
-            item(key = "artists_header") { SectionTitle("Исполнители") }
+            item(key = "artists_header") { SectionTitle(androidx.compose.ui.res.stringResource(com.melo.music.R.string.section_artists)) }
             item(key = "artists_row") {
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 16.dp),
@@ -608,7 +608,7 @@ internal fun SearchResultsScreen(
         }
 
         if (albums.isNotEmpty()) {
-            item(key = "albums_header") { SectionTitle("Альбомы и синглы") }
+            item(key = "albums_header") { SectionTitle(androidx.compose.ui.res.stringResource(com.melo.music.R.string.section_albums_singles)) }
             itemsIndexed(albums.take(8), key = { _, a -> "al_" + a.url }) { _, a ->
                 Box(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 5.dp),
@@ -627,7 +627,7 @@ internal fun SearchResultsScreen(
         }
 
         if (rest.isNotEmpty()) {
-            item(key = "quick_header") { SectionTitle("Треки") }
+            item(key = "quick_header") { SectionTitle(androidx.compose.ui.res.stringResource(com.melo.music.R.string.section_tracks)) }
             item(key = "quick_grid") {
                 QuickPickGrid(
                     tracks = rest.take(8),
@@ -641,7 +641,7 @@ internal fun SearchResultsScreen(
             }
             val tail = rest.drop(8)
             if (tail.isNotEmpty()) {
-                item(key = "tail_header") { SectionTitle("Ещё") }
+                item(key = "tail_header") { SectionTitle(androidx.compose.ui.res.stringResource(com.melo.music.R.string.section_more)) }
                 itemsIndexed(tail, key = { _, t -> "t_" + t.url }) { _, t ->
                     Box(
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 5.dp),
@@ -826,7 +826,7 @@ internal fun SearchAlbumCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        if (tracks.isNotEmpty()) "Альбом · ${tracks.size} треков" else "Альбом",
+                        if (tracks.isNotEmpty()) androidx.compose.ui.res.stringResource(com.melo.music.R.string.album_with_count, tracks.size) else androidx.compose.ui.res.stringResource(com.melo.music.R.string.default_album_name),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -839,7 +839,7 @@ internal fun SearchAlbumCard(
                         contentColor = onAccent,
                     ),
                     modifier = Modifier.m3ePress(pressedScale = 0.88f, defaultRadius = 24.dp, pressedRadius = 12.dp),
-                ) { Icon(Icons.Rounded.PlayArrow, contentDescription = "Играть альбом") }
+                ) { Icon(Icons.Rounded.PlayArrow, contentDescription = androidx.compose.ui.res.stringResource(com.melo.music.R.string.cd_play_album)) }
                 IconButton(
                     onClick = { expanded = !expanded; if (expanded) load() },
                     modifier = Modifier.m3ePress(pressedScale = 0.88f, defaultRadius = 24.dp, pressedRadius = 12.dp),
@@ -935,7 +935,7 @@ internal fun SearchArtistTile(item: TrackItem, onClick: () -> Unit) {
             overflow = TextOverflow.Ellipsis,
         )
         Text(
-            text = "Исполнитель",
+            text = androidx.compose.ui.res.stringResource(com.melo.music.R.string.default_artist_name),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -961,13 +961,13 @@ internal fun SearchEmptyState(query: String, topInset: androidx.compose.ui.unit.
             )
             Spacer(Modifier.height(12.dp))
             Text(
-                text = "Ничего не нашлось",
+                text = androidx.compose.ui.res.stringResource(com.melo.music.R.string.nothing_found),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "По запросу «$query» нет результатов",
+                text = androidx.compose.ui.res.stringResource(com.melo.music.R.string.no_results_for, query),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,

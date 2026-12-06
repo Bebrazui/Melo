@@ -116,7 +116,7 @@ fun UpdatePillBanner(
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Доступно обновление Melo ${updateInfo.versionName}",
+                        text = androidx.compose.ui.res.stringResource(com.melo.music.R.string.upd_banner_title, updateInfo.versionName),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = cs.onSurface,
@@ -148,7 +148,7 @@ fun UpdatePillBanner(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Close,
-                            contentDescription = "Скрыть",
+                            contentDescription = androidx.compose.ui.res.stringResource(com.melo.music.R.string.action_hide),
                             tint = cs.onSurfaceVariant.copy(alpha = 0.7f),
                             modifier = Modifier.size(18.dp),
                         )
@@ -195,7 +195,7 @@ fun UpdatePillBanner(
                         )
                         Spacer(Modifier.width(4.dp))
                         Text(
-                            text = "Не показывать больше",
+                            text = androidx.compose.ui.res.stringResource(com.melo.music.R.string.upd_dont_show_again),
                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
                             color = cs.onSurfaceVariant,
                         )
@@ -215,7 +215,7 @@ fun UpdatePillBanner(
                             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                         ) {
                             Text(
-                                "Позже",
+                                androidx.compose.ui.res.stringResource(com.melo.music.R.string.action_later),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = cs.onSurfaceVariant,
                             )
@@ -236,7 +236,7 @@ fun UpdatePillBanner(
                             modifier = Modifier.height(34.dp),
                         ) {
                             Text(
-                                text = "Обновить",
+                                text = androidx.compose.ui.res.stringResource(com.melo.music.R.string.action_update),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                             )

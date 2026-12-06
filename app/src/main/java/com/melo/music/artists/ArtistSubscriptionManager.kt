@@ -46,7 +46,7 @@ object ArtistSubscriptionManager {
                 val obj = arr.getJSONObject(i)
                 TrackItem(
                     title = obj.getString("title"),
-                    uploader = obj.optString("uploader", "Исполнитель").ifBlank { "Исполнитель" },
+                    uploader = obj.optString("uploader", com.melo.music.MeloApp.str(com.melo.music.R.string.default_artist_name)).ifBlank { com.melo.music.MeloApp.str(com.melo.music.R.string.default_artist_name) },
                     url = obj.getString("url"),
                     durationSeconds = 0L,
                     thumbnailUrl = obj.optString("thumbnail", "").ifBlank { null },
@@ -96,7 +96,7 @@ object ArtistSubscriptionManager {
             val cleanTitle = cleanArtistName(artist.title) ?: artist.title
             val itemToAdd = artist.copy(
                 title = cleanTitle,
-                uploader = "Исполнитель",
+                uploader = com.melo.music.MeloApp.str(com.melo.music.R.string.default_artist_name),
                 kind = ItemKind.ARTIST,
             )
             list.add(0, itemToAdd)
@@ -114,7 +114,7 @@ object ArtistSubscriptionManager {
             arr.put(
                 JSONObject().apply {
                     put("title", a.title)
-                    put("uploader", a.uploader ?: "Исполнитель")
+                    put("uploader", a.uploader ?: com.melo.music.MeloApp.str(com.melo.music.R.string.default_artist_name))
                     put("url", a.url)
                     put("thumbnail", a.thumbnailUrl ?: "")
                     put("source", a.source.name)

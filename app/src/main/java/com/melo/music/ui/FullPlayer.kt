@@ -655,7 +655,7 @@ internal fun FullPlayer(
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     Icons.Rounded.Fullscreen,
-                                    contentDescription = "Полный экран",
+                                    contentDescription = androidx.compose.ui.res.stringResource(com.melo.music.R.string.cd_fullscreen),
                                     tint = Color.White,
                                     modifier = Modifier.size(20.dp),
                                 )
@@ -1041,7 +1041,7 @@ internal fun FullPlayer(
                     lyr == null || lyr.isEmpty -> Box(
                         modifier = boxModifier.fillMaxSize(),
                         contentAlignment = Alignment.Center,
-                    ) { Text("Текст не найден", color = whiteDim, textAlign = TextAlign.Center) }
+                    ) { Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.lyrics_not_found), color = whiteDim, textAlign = TextAlign.Center) }
 
                     lyr.isSynced -> SyncedLyrics(
                         lines = lyr.lines!!,
@@ -1106,7 +1106,7 @@ internal fun FullPlayer(
                                 maxLines = if (isLandscape) 1 else 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                            val displayArtist = artistName?.takeIf { it.isNotBlank() } ?: "Неизвестный исполнитель"
+                            val displayArtist = artistName?.takeIf { it.isNotBlank() } ?: androidx.compose.ui.res.stringResource(com.melo.music.R.string.default_unknown_artist)
                             val isKnown = !artistName.isNullOrBlank()
                             Spacer(Modifier.height(3.dp))
                             Text(
@@ -1163,7 +1163,7 @@ internal fun FullPlayer(
                         // Прямая (не повернутая) иконка поверх наклонной гальки
                         Icon(
                             imageVector = Icons.Rounded.Lyrics,
-                            contentDescription = "Текст песни",
+                            contentDescription = androidx.compose.ui.res.stringResource(com.melo.music.R.string.cd_lyrics),
                             tint = iconTint,
                             modifier = Modifier.size(if (isLandscape) 20.dp else 22.dp),
                         )
@@ -1285,7 +1285,7 @@ internal fun FullPlayer(
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 Icons.Rounded.SkipPrevious,
-                                contentDescription = "Назад",
+                                contentDescription = androidx.compose.ui.res.stringResource(com.melo.music.R.string.cd_prev),
                                 tint = iconTint,
                                 modifier = Modifier.size(if (isLandscape || isCompact) 28.dp else 32.dp),
                             )
@@ -1344,7 +1344,7 @@ internal fun FullPlayer(
                                 AnimatedContent(targetState = isPlaying, label = "playPause") { playing ->
                                     Icon(
                                         imageVector = if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                        contentDescription = if (playing) "Пауза" else "Играть",
+                                        contentDescription = androidx.compose.ui.res.stringResource(if (playing) com.melo.music.R.string.cd_pause else com.melo.music.R.string.cd_play),
                                         tint = iconTint,
                                         modifier = Modifier.size(if (isLandscape || isCompact) 34.dp else 40.dp),
                                     )
@@ -1386,7 +1386,7 @@ internal fun FullPlayer(
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 Icons.Rounded.SkipNext,
-                                contentDescription = "Вперёд",
+                                contentDescription = androidx.compose.ui.res.stringResource(com.melo.music.R.string.cd_next),
                                 tint = iconTint,
                                 modifier = Modifier.size(if (isLandscape || isCompact) 28.dp else 32.dp),
                             )
@@ -1426,7 +1426,7 @@ internal fun FullPlayer(
                         ) {
                             Icon(
                                 Icons.Rounded.Shuffle,
-                                contentDescription = "Перемешать",
+                                contentDescription = androidx.compose.ui.res.stringResource(com.melo.music.R.string.cd_shuffle),
                                 tint = if (shuffle) accent else whiteDim,
                                 modifier = Modifier.size(if (isLandscape || isCompact) 20.dp else 24.dp),
                             )
@@ -1445,7 +1445,7 @@ internal fun FullPlayer(
                         ) {
                             Icon(
                                 imageVector = if (repeatOne) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
-                                contentDescription = "Повтор",
+                                contentDescription = androidx.compose.ui.res.stringResource(com.melo.music.R.string.cd_repeat),
                                 tint = if (repeatOne) accent else whiteDim,
                                 modifier = Modifier.size(if (isLandscape || isCompact) 20.dp else 24.dp),
                             )
@@ -1475,7 +1475,7 @@ internal fun FullPlayer(
                             } else {
                                 Icon(
                                     imageVector = Icons.Rounded.FavoriteBorder,
-                                    contentDescription = "Нравится",
+                                    contentDescription = androidx.compose.ui.res.stringResource(com.melo.music.R.string.cd_like),
                                     tint = white,
                                     modifier = Modifier
                                         .size(if (isLandscape) 26.dp else 30.dp)
@@ -1549,7 +1549,7 @@ internal fun FullPlayer(
                     ) {
                         Icon(
                             Icons.Rounded.KeyboardArrowDown,
-                            contentDescription = "Свернуть",
+                            contentDescription = androidx.compose.ui.res.stringResource(com.melo.music.R.string.cd_collapse),
                             tint = white,
                             modifier = Modifier.size(if (isLandscape) 20.dp else 24.dp),
                         )
@@ -1571,7 +1571,7 @@ internal fun FullPlayer(
                             horizontalAlignment = Alignment.Start,
                         ) {
                             Text(
-                                text = if (showLyrics) "ТЕКСТ" else "СЕЙЧАС",
+                                text = androidx.compose.ui.res.stringResource(if (showLyrics) com.melo.music.R.string.player_top_lyrics_1 else com.melo.music.R.string.player_top_playing_1),
                                 fontFamily = FoglihtenFontFamily,
                                 fontSize = if (isLandscape) 14.sp else 16.sp,
                                 letterSpacing = 1.2.sp,
@@ -1581,7 +1581,7 @@ internal fun FullPlayer(
                                 modifier = if (!showLyrics) Modifier.offset(x = (-8).dp) else Modifier,
                             )
                             Text(
-                                text = if (showLyrics) "ПЕСНИ" else "ИГРАЕТ",
+                                text = androidx.compose.ui.res.stringResource(if (showLyrics) com.melo.music.R.string.player_top_lyrics_2 else com.melo.music.R.string.player_top_playing_2),
                                 fontFamily = FoglihtenFontFamily,
                                 fontSize = if (isLandscape) 14.sp else 16.sp,
                                 letterSpacing = 1.2.sp,
@@ -1602,7 +1602,7 @@ internal fun FullPlayer(
                         ) {
                             Icon(
                                 imageVector = if (vocalCut) Icons.Rounded.MicOff else Icons.Rounded.Mic,
-                                contentDescription = if (vocalCut) "Вокал выключен (Караоке)" else "Убрать вокал",
+                                contentDescription = androidx.compose.ui.res.stringResource(if (vocalCut) com.melo.music.R.string.cd_karaoke_on else com.melo.music.R.string.cd_karaoke_off),
                                 tint = if (vocalCut) iconTint else white,
                                 modifier = Modifier.size(if (isLandscape) 18.dp else 20.dp),
                             )
@@ -1614,7 +1614,7 @@ internal fun FullPlayer(
                         ) {
                             Icon(
                                 Icons.AutoMirrored.Rounded.QueueMusic,
-                                contentDescription = "Очередь",
+                                contentDescription = androidx.compose.ui.res.stringResource(com.melo.music.R.string.cd_queue),
                                 tint = white,
                                 modifier = Modifier.size(if (isLandscape) 18.dp else 20.dp),
                             )
@@ -1655,7 +1655,7 @@ internal fun FullPlayer(
                                 ) {
                                     Icon(
                                         Icons.Rounded.Videocam,
-                                        contentDescription = "Клип",
+                                        contentDescription = androidx.compose.ui.res.stringResource(com.melo.music.R.string.cd_video),
                                         tint = if (showVideo) iconTint else white,
                                         modifier = Modifier.size(if (isLandscape) 18.dp else 20.dp),
                                     )
@@ -1821,7 +1821,7 @@ internal fun FullPlayer(
                     error?.let {
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = "Плеер: $it",
+                            text = androidx.compose.ui.res.stringResource(com.melo.music.R.string.player_error_prefix, it),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error,
                             textAlign = TextAlign.Center,
@@ -1998,7 +1998,7 @@ internal fun FullPlayer(
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             Icons.Rounded.Close,
-                            contentDescription = "Закрыть",
+                            contentDescription = androidx.compose.ui.res.stringResource(com.melo.music.R.string.action_close),
                             tint = Color.White,
                             modifier = Modifier.size(22.dp),
                         )

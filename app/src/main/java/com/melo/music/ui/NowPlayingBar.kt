@@ -456,7 +456,7 @@ internal fun NowPlayingBarInner(
 
             // Название трека и автор
             androidx.compose.animation.AnimatedContent(
-                targetState = Pair(item.cleanTitle, item.cleanUploader ?: "Неизвестный исполнитель"),
+                targetState = Pair(item.cleanTitle, item.cleanUploader ?: androidx.compose.ui.res.stringResource(com.melo.music.R.string.default_unknown_artist)),
                 transitionSpec = {
                     (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(240)) +
                         androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(280)) { h -> (h * 0.35f).toInt() })
@@ -523,7 +523,7 @@ internal fun NowPlayingBarInner(
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         Icons.Rounded.SkipPrevious,
-                        contentDescription = "Назад",
+                        contentDescription = androidx.compose.ui.res.stringResource(com.melo.music.R.string.cd_prev),
                         tint = btnIconTint,
                         modifier = Modifier.size(22.dp),
                     )
@@ -557,7 +557,7 @@ internal fun NowPlayingBarInner(
                         ) { playing ->
                             Icon(
                                 imageVector = if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                contentDescription = if (playing) "Пауза" else "Играть",
+                                contentDescription = androidx.compose.ui.res.stringResource(if (playing) com.melo.music.R.string.cd_pause else com.melo.music.R.string.cd_play),
                                 tint = playIconTint,
                                 modifier = Modifier.size(26.dp),
                             )
@@ -579,7 +579,7 @@ internal fun NowPlayingBarInner(
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         Icons.Rounded.SkipNext,
-                        contentDescription = "Вперед",
+                        contentDescription = androidx.compose.ui.res.stringResource(com.melo.music.R.string.cd_next),
                         tint = btnIconTint,
                         modifier = Modifier.size(22.dp),
                     )

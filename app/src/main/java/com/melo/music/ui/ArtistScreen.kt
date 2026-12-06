@@ -415,7 +415,7 @@ internal fun ArtistScreen(
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = "Назад",
+                                contentDescription = androidx.compose.ui.res.stringResource(com.melo.music.R.string.cd_prev),
                                 tint = white,
                                 modifier = Modifier.size(22.dp),
                             )
@@ -459,9 +459,9 @@ internal fun ArtistScreen(
 
                         Text(
                             text = if (tracks.isNotEmpty()) {
-                                "${tracks.size} треков${if (albums.isNotEmpty()) " · ${albums.size} альбомов" else ""}"
+                                if (albums.isNotEmpty()) androidx.compose.ui.res.stringResource(com.melo.music.R.string.artist_tracks_albums, tracks.size, albums.size) else androidx.compose.ui.res.stringResource(com.melo.music.R.string.tracks_count, tracks.size)
                             } else {
-                                "Загрузка дискографии..."
+                                androidx.compose.ui.res.stringResource(com.melo.music.R.string.loading_discography)
                             },
                             style = MaterialTheme.typography.bodyMedium,
                             color = white.copy(alpha = 0.70f),
@@ -495,7 +495,7 @@ internal fun ArtistScreen(
                                     )
                                     Spacer(Modifier.width(8.dp))
                                     Text(
-                                        text = "Слушать",
+                                        text = androidx.compose.ui.res.stringResource(com.melo.music.R.string.action_listen),
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.Bold,
                                         color = onAccent,
@@ -516,7 +516,7 @@ internal fun ArtistScreen(
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         imageVector = Icons.Rounded.Shuffle,
-                                        contentDescription = "Перемешать",
+                                        contentDescription = androidx.compose.ui.res.stringResource(com.melo.music.R.string.cd_shuffle),
                                         tint = white,
                                         modifier = Modifier.size(22.dp),
                                     )
@@ -549,7 +549,7 @@ internal fun ArtistScreen(
                                     )
                                     Spacer(Modifier.width(6.dp))
                                     Text(
-                                        text = if (isSubscribed) "В подписках" else "Подписаться",
+                                        text = androidx.compose.ui.res.stringResource(if (isSubscribed) com.melo.music.R.string.subscribed_btn else com.melo.music.R.string.subscribe_btn),
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.Bold,
                                         color = white,
@@ -564,7 +564,7 @@ internal fun ArtistScreen(
             if (popular.isNotEmpty()) {
                 item(key = "popular_header") {
                     Text(
-                        text = "Популярное",
+                        text = androidx.compose.ui.res.stringResource(com.melo.music.R.string.popular_title),
                         style = MaterialTheme.typography.titleLarge.copy(
                             fontSize = 21.sp,
                             letterSpacing = (-0.3).sp,
@@ -616,7 +616,7 @@ internal fun ArtistScreen(
                                 val sub = listOfNotNull(
                                     formatViews(t.viewCount).takeIf { it.isNotBlank() },
                                     formatDuration(t.durationSeconds).takeIf { it.isNotBlank() },
-                                    HistoryManager.playCount(t.url).takeIf { it > 0 }?.let { "слушали $it раз" },
+                                    HistoryManager.playCount(t.url).takeIf { it > 0 }?.let { com.melo.music.MeloApp.str(com.melo.music.R.string.played_times, it) },
                                 ).joinToString(" · ")
                                 if (sub.isNotBlank()) {
                                     Text(
@@ -645,7 +645,7 @@ internal fun ArtistScreen(
             if (albums.isNotEmpty()) {
                 item(key = "albums_header") {
                     Text(
-                        text = "Альбомы и релизы",
+                        text = androidx.compose.ui.res.stringResource(com.melo.music.R.string.section_albums_releases),
                         style = MaterialTheme.typography.titleLarge.copy(
                             fontSize = 21.sp,
                             letterSpacing = (-0.3).sp,
@@ -681,14 +681,14 @@ internal fun ArtistScreen(
                 }
                 error != null && tracks.isEmpty() -> item(key = "tracks_error") {
                     Text(
-                        text = "Не удалось загрузить дискографию: $error",
+                        text = androidx.compose.ui.res.stringResource(com.melo.music.R.string.discography_error, error ?: ""),
                         color = white.copy(alpha = 0.8f),
                         modifier = Modifier.padding(24.dp),
                     )
                 }
                 tracks.isEmpty() -> item(key = "tracks_empty") {
                     Text(
-                        text = "Треки не найдены",
+                        text = androidx.compose.ui.res.stringResource(com.melo.music.R.string.no_tracks_found),
                         color = white.copy(alpha = 0.8f),
                         modifier = Modifier.padding(24.dp),
                     )
@@ -696,7 +696,7 @@ internal fun ArtistScreen(
                 otherTracks.isNotEmpty() -> {
                     item(key = "all_tracks_header") {
                         Text(
-                            text = "Все треки",
+                            text = androidx.compose.ui.res.stringResource(com.melo.music.R.string.section_all_tracks),
                             style = MaterialTheme.typography.titleLarge.copy(
                                 fontSize = 21.sp,
                                 letterSpacing = (-0.3).sp,
@@ -732,7 +732,7 @@ internal fun ArtistScreen(
             if (similar.isNotEmpty()) {
                 item(key = "similar_header") {
                     Text(
-                        text = "Похожие артисты",
+                        text = androidx.compose.ui.res.stringResource(com.melo.music.R.string.section_similar_artists),
                         style = MaterialTheme.typography.titleLarge.copy(
                             fontSize = 21.sp,
                             letterSpacing = (-0.3).sp,
@@ -824,7 +824,7 @@ internal fun AlbumCard(
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        text = if (tracks.isNotEmpty()) "Альбом · ${tracks.size} треков" else "Альбом",
+                        text = if (tracks.isNotEmpty()) androidx.compose.ui.res.stringResource(com.melo.music.R.string.album_with_count, tracks.size) else androidx.compose.ui.res.stringResource(com.melo.music.R.string.default_album_name),
                         style = MaterialTheme.typography.bodySmall,
                         color = white.copy(alpha = 0.7f),
                         maxLines = 1,
@@ -841,7 +841,7 @@ internal fun AlbumCard(
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Rounded.PlayArrow,
-                            contentDescription = "Играть альбом",
+                            contentDescription = androidx.compose.ui.res.stringResource(com.melo.music.R.string.cd_play_album),
                             tint = onAccent,
                             modifier = Modifier.size(22.dp),
                         )
@@ -1034,8 +1034,8 @@ internal fun SimilarArtistTile(
 
 /** Короткий формат просмотров: 1234567 → «1,2 млн». */
 private fun formatViews(v: Long): String = when {
-    v >= 1_000_000 -> String.format(Locale.getDefault(), "%.1f млн", v / 1_000_000.0)
-    v >= 1_000 -> String.format(Locale.getDefault(), "%.0f тыс.", v / 1_000.0)
+    v >= 1_000_000 -> com.melo.music.MeloApp.str(com.melo.music.R.string.num_millions, v / 1_000_000.0)
+    v >= 1_000 -> com.melo.music.MeloApp.str(com.melo.music.R.string.num_thousands, v / 1_000.0)
     v > 0 -> v.toString()
     else -> ""
 }

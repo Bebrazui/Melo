@@ -164,7 +164,7 @@ object WidgetUpdater {
 
     private fun buildViewsSmall(context: Context, bitmap: Bitmap?): RemoteViews =
         RemoteViews(context.packageName, R.layout.widget_small).apply {
-            setTextViewText(R.id.widget_title, title ?: "Ничего не играет")
+            setTextViewText(R.id.widget_title, title ?: com.melo.music.MeloApp.str(R.string.widget_nothing_playing))
             setTextViewText(R.id.widget_artist, artist ?: "Melo")
             setImageViewResource(
                 R.id.widget_play,
@@ -181,7 +181,7 @@ object WidgetUpdater {
 
     private fun buildViewsMedium(context: Context, bitmap: Bitmap?): RemoteViews =
         RemoteViews(context.packageName, R.layout.widget_medium).apply {
-            setTextViewText(R.id.widget_title, title ?: "Ничего не играет")
+            setTextViewText(R.id.widget_title, title ?: com.melo.music.MeloApp.str(R.string.widget_nothing_playing))
             setTextViewText(R.id.widget_artist, artist ?: "Melo")
             setImageViewResource(
                 R.id.widget_play,
@@ -205,7 +205,7 @@ object WidgetUpdater {
 
     private fun buildViewsLarge(context: Context, bitmap: Bitmap?): RemoteViews =
         RemoteViews(context.packageName, R.layout.widget_large).apply {
-            setTextViewText(R.id.widget_title, title ?: "Ничего не играет")
+            setTextViewText(R.id.widget_title, title ?: com.melo.music.MeloApp.str(R.string.widget_nothing_playing))
             setTextViewText(R.id.widget_artist, artist ?: "Melo")
             setImageViewResource(
                 R.id.widget_play,

@@ -380,7 +380,7 @@ class PlaybackService : MediaSessionService() {
         applyReverb(active)
 
         val likeBtn = androidx.media3.session.CommandButton.Builder()
-            .setDisplayName("Избранное")
+            .setDisplayName(com.melo.music.MeloApp.str(com.melo.music.R.string.favorites_title))
             .setSessionCommand(androidx.media3.session.SessionCommand("ACTION_TOGGLE_LIKE", android.os.Bundle()))
             .build()
 

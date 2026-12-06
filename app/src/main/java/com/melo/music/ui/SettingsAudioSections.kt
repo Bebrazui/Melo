@@ -126,14 +126,14 @@ internal fun SpatialAudioSection() {
                 Spacer(Modifier.width(14.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        "Пространственный звук 3D",
+                        androidx.compose.ui.res.stringResource(com.melo.music.R.string.audio_3d_title),
                         style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp),
                         fontWeight = FontWeight.Bold,
                         color = titleColor,
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        if (enabled) "Melo 3D Surround активен" else "Выключен",
+                        androidx.compose.ui.res.stringResource(if (enabled) com.melo.music.R.string.audio_3d_on else com.melo.music.R.string.audio_disabled),
                         style = MaterialTheme.typography.bodySmall,
                         color = if (enabled) cs.primary else subtitleColor,
                         fontWeight = FontWeight.Medium,
@@ -165,7 +165,7 @@ internal fun SpatialAudioSection() {
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(
-                            "Глубина виртуализации сцены",
+                            androidx.compose.ui.res.stringResource(com.melo.music.R.string.audio_3d_depth),
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
                             color = titleColor,
@@ -255,7 +255,7 @@ internal fun CrystalAudioSection() {
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        if (enabled) "Студийная точность, глубокий саб-бас и деклиппинг" else "Улучшение звука выключено",
+                        androidx.compose.ui.res.stringResource(if (enabled) com.melo.music.R.string.audio_pure_on else com.melo.music.R.string.audio_pure_off),
                         style = MaterialTheme.typography.bodySmall,
                         color = if (enabled) cs.primary else subtitleColor,
                         fontWeight = FontWeight.Medium,
@@ -287,7 +287,7 @@ internal fun CrystalAudioSection() {
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(
-                            "Интенсивность восстановления",
+                            androidx.compose.ui.res.stringResource(com.melo.music.R.string.audio_pure_intensity),
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
                             color = titleColor,
@@ -330,7 +330,7 @@ internal fun CrystalAudioSection() {
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(
-                            "Объём и акустическое пространство",
+                            androidx.compose.ui.res.stringResource(com.melo.music.R.string.audio_pure_space),
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
                             color = titleColor,
@@ -369,7 +369,7 @@ internal fun CrystalAudioSection() {
 
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "Регулирует глубину сцены и ширину стерео-пространства без фазовых вычитаний и плоского звучания.",
+                        androidx.compose.ui.res.stringResource(com.melo.music.R.string.audio_pure_desc),
                         style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
                         color = subtitleColor,
                         lineHeight = 16.sp,
@@ -419,14 +419,14 @@ internal fun BassBoostSection() {
                 Spacer(Modifier.width(14.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        "Басс буст",
+                        androidx.compose.ui.res.stringResource(com.melo.music.R.string.fx_bass_boost),
                         style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp),
                         fontWeight = FontWeight.Bold,
                         color = titleColor,
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        if (enabled) "Суб-бас +24 dB, плотный панч и ламповый овердрайв" else "Басс-буст выключен",
+                        androidx.compose.ui.res.stringResource(if (enabled) com.melo.music.R.string.audio_bass_on else com.melo.music.R.string.audio_bass_off),
                         style = MaterialTheme.typography.bodySmall,
                         color = if (enabled) cs.primary else subtitleColor,
                         fontWeight = FontWeight.Medium,
@@ -458,7 +458,7 @@ internal fun BassBoostSection() {
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(
-                            "Сила басс-буста",
+                            androidx.compose.ui.res.stringResource(com.melo.music.R.string.audio_bass_strength),
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
                             color = titleColor,
@@ -497,7 +497,7 @@ internal fun BassBoostSection() {
 
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "Регулирует мощность 4-каскадного фильтра НЧ (30–180 Гц) и аналогового сатуратора. Кнопка «Bass» в меню плеера переключает этот эффект на лету.",
+                        androidx.compose.ui.res.stringResource(com.melo.music.R.string.audio_bass_desc),
                         style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
                         color = subtitleColor,
                         lineHeight = 16.sp,
@@ -547,7 +547,7 @@ internal fun GainReverbSection() {
                 }
                 Spacer(Modifier.width(12.dp))
                 Text(
-                    "Усиление звука",
+                    androidx.compose.ui.res.stringResource(com.melo.music.R.string.audio_gain),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = titleColor,
@@ -607,7 +607,7 @@ internal fun GainReverbSection() {
                 }
                 Spacer(Modifier.width(12.dp))
                 Text(
-                    "Пространство",
+                    androidx.compose.ui.res.stringResource(com.melo.music.R.string.audio_space),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = titleColor,
@@ -618,7 +618,7 @@ internal fun GainReverbSection() {
                     color = cs.primaryContainer.copy(alpha = 0.7f),
                 ) {
                     Text(
-                        EqualizerManager.reverbPresetNames.getOrElse(reverb) { "Выкл" },
+                        EqualizerManager.reverbPresetNames.getOrElse(reverb) { androidx.compose.ui.res.stringResource(com.melo.music.R.string.action_off) },
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
                         color = cs.onPrimaryContainer,
@@ -694,14 +694,14 @@ internal fun EqualizerSection() {
                 Spacer(Modifier.width(14.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        "Эквалайзер",
+                        androidx.compose.ui.res.stringResource(com.melo.music.R.string.audio_eq_title),
                         style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp),
                         fontWeight = FontWeight.Bold,
                         color = titleColor,
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        if (enabled) "Активен" else "Выключен",
+                        androidx.compose.ui.res.stringResource(if (enabled) com.melo.music.R.string.audio_eq_on else com.melo.music.R.string.audio_disabled),
                         style = MaterialTheme.typography.bodySmall,
                         color = if (enabled) cs.primary else subtitleColor,
                         fontWeight = FontWeight.Medium,
@@ -730,7 +730,7 @@ internal fun EqualizerSection() {
                     Spacer(Modifier.height(18.dp))
 
                     Text(
-                        "Пресеты звучания",
+                        androidx.compose.ui.res.stringResource(com.melo.music.R.string.audio_eq_presets),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
                         color = titleColor,
@@ -778,7 +778,7 @@ internal fun EqualizerSection() {
                         var bandLevels by remember(enabled, selectedPreset) { mutableStateOf(levels) }
 
                         Text(
-                            "Точная настройка частот",
+                            androidx.compose.ui.res.stringResource(com.melo.music.R.string.audio_eq_bands),
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
                             color = titleColor,

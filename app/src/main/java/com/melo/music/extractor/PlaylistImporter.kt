@@ -50,7 +50,7 @@ object PlaylistImporter {
             }
             val treeDocId = DocumentsContract.getTreeDocumentId(treeUri)
             val folderName = treeDocId.substringAfterLast(':').substringAfterLast('/')
-                .ifBlank { "Папка" }
+                .ifBlank { com.melo.music.MeloApp.str(com.melo.music.R.string.default_folder_name) }
             val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, treeDocId)
 
             // Первый проход: собираем аудио и .lrc-файлы (по базовому имени).
@@ -81,7 +81,7 @@ object PlaylistImporter {
                     }
                 }
             }
-            if (audios.isEmpty()) error("В папке нет аудиофайлов")
+            if (audios.isEmpty()) error(com.melo.music.MeloApp.str(com.melo.music.R.string.imp_no_audio_in_folder))
 
             val coverDir = java.io.File(context.cacheDir, "local_covers").apply { mkdirs() }
             val tracks = audios.map { a ->
@@ -164,56 +164,56 @@ object PlaylistImporter {
         onProgress: (Progress) -> Unit,
     ): Result = withContext(Dispatchers.IO) {
         val url = input.trim()
-        require(url.startsWith("http", ignoreCase = true)) { "Вставь ссылку (http…)" }
+        require(url.startsWith("http", ignoreCase = true)) { com.melo.music.MeloApp.str(com.melo.music.R.string.imp_enter_http_url) }
 
         when (service) {
             Service.YOUTUBE -> {
-                onProgress(Progress(0, 0, "Читаю плейлист YouTube…"))
+                onProgress(Progress(0, 0, com.melo.music.MeloApp.str(com.melo.music.R.string.imp_reading_yt_playlist)))
                 val (name, tracks) = NewPipeResolver.importPlaylist(context, url)
-                if (tracks.isEmpty()) error("Не нашёл треков. Для лайков вставь ссылку на ПУБЛИЧНЫЙ плейлист (лайки в YouTube приватны).")
+                if (tracks.isEmpty()) error(com.melo.music.MeloApp.str(com.melo.music.R.string.imp_no_tracks_public_hint))
                 Result(name, tracks.distinctBy { it.url })
             }
 
             Service.SOUNDCLOUD -> when (mode) {
                 Mode.PLAYLIST -> {
-                    onProgress(Progress(0, 0, "Читаю сет SoundCloud…"))
+                    onProgress(Progress(0, 0, com.melo.music.MeloApp.str(com.melo.music.R.string.imp_reading_sc_set)))
                     val viaNewPipe = runCatching { NewPipeResolver.importPlaylist(context, url) }
                         .getOrNull()
                     if (viaNewPipe != null && viaNewPipe.second.isNotEmpty()) {
                         Result(viaNewPipe.first, viaNewPipe.second.distinctBy { it.url })
                     } else {
-                        onProgress(Progress(0, 0, "Фолбэк: публичная страница…"))
-                        scrapeFallback(context, url, "Импорт SoundCloud", onProgress)
+                        onProgress(Progress(0, 0, com.melo.music.MeloApp.str(com.melo.music.R.string.imp_fallback_public_page)))
+                        scrapeFallback(context, url, com.melo.music.MeloApp.str(com.melo.music.R.string.imp_sc_import_title), onProgress)
                     }
                 }
                 Mode.FAVORITES -> {
-                    onProgress(Progress(0, 0, "Читаю лайки SoundCloud…"))
+                    onProgress(Progress(0, 0, com.melo.music.MeloApp.str(com.melo.music.R.string.imp_reading_sc_likes)))
                     val viaApi = runCatching { importScLikes(context, url) }.getOrNull()
                     if (viaApi != null && viaApi.tracks.isNotEmpty()) {
                         viaApi
                     } else {
-                        onProgress(Progress(0, 0, "Фолбэк: публичная страница…"))
-                        scrapeFallback(context, url.trimEnd('/') + "/likes", "Лайки SoundCloud", onProgress)
+                        onProgress(Progress(0, 0, com.melo.music.MeloApp.str(com.melo.music.R.string.imp_fallback_public_page)))
+                        scrapeFallback(context, url.trimEnd('/') + "/likes", com.melo.music.MeloApp.str(com.melo.music.R.string.imp_sc_likes_title), onProgress)
                     }
                 }
             }
 
             // Локальный импорт идёт отдельным путём (importLocalFolder).
-            Service.LOCAL -> error("Локальный импорт через выбор папки")
+            Service.LOCAL -> error(com.melo.music.MeloApp.str(com.melo.music.R.string.imp_local_use_folder_picker))
         }
     }
 
     // ── SoundCloud лайки через api-v2 ───────────────────────────────────────────
 
     private fun importScLikes(context: Context, profileUrl: String): Result {
-        val id = SoundCloudFix.ensure(context) ?: error("Нет client_id SoundCloud")
+        val id = SoundCloudFix.ensure(context) ?: error(com.melo.music.MeloApp.str(com.melo.music.R.string.err_sc_no_client_id))
         val c = client()
         // 1) Резолвим профиль → числовой id пользователя.
         val resolveUrl = "https://api-v2.soundcloud.com/resolve?url=" +
             URLEncoder.encode(profileUrl.trim(), "UTF-8") + "&client_id=$id"
-        val userJson = httpJson(c, resolveUrl) ?: error("Не удалось открыть профиль")
+        val userJson = httpJson(c, resolveUrl) ?: error(com.melo.music.MeloApp.str(com.melo.music.R.string.imp_open_profile_failed))
         val userId = userJson.optLong("id", -1L)
-        if (userId <= 0) error("Это не профиль пользователя")
+        if (userId <= 0) error(com.melo.music.MeloApp.str(com.melo.music.R.string.imp_not_user_profile))
         val username = userJson.optString("username", "SoundCloud")
 
         // 2) Тянем лайки постранично.
@@ -232,11 +232,11 @@ object PlaylistImporter {
                 ?.let { if (it.contains("client_id")) it else "$it&client_id=$id" }
             pages++
         }
-        return Result("Лайки $username", tracks.distinctBy { it.url })
+        return Result(com.melo.music.MeloApp.str(com.melo.music.R.string.imp_sc_user_likes_title, username), tracks.distinctBy { it.url })
     }
 
     private fun JSONObject.toScTrack(): TrackItem = TrackItem(
-        title = optString("title", "Без названия"),
+        title = optString("title", com.melo.music.MeloApp.str(com.melo.music.R.string.default_untitled)),
         uploader = optJSONObject("user")?.optString("username")?.takeIf { it.isNotBlank() },
         url = optString("permalink_url", ""),
         durationSeconds = optLong("duration", 0L) / 1000,
@@ -257,14 +257,14 @@ object PlaylistImporter {
         defaultName: String,
         onProgress: (Progress) -> Unit,
     ): Result {
-        val html = httpGet(client(), pageUrl) ?: error("Страница недоступна")
+        val html = httpGet(client(), pageUrl) ?: error(com.melo.music.MeloApp.str(com.melo.music.R.string.imp_page_unavailable))
         val raw = parseScHydration(html)
-        if (raw.isEmpty()) error("Не удалось разобрать страницу")
+        if (raw.isEmpty()) error(com.melo.music.MeloApp.str(com.melo.music.R.string.imp_parse_page_failed))
 
         // Треки с прямой ссылкой играем сразу; остальные матчим поиском.
         val out = mutableListOf<TrackItem>()
         raw.forEachIndexed { idx, r ->
-            onProgress(Progress(idx + 1, raw.size, "Сопоставляю треки…"))
+            onProgress(Progress(idx + 1, raw.size, com.melo.music.MeloApp.str(com.melo.music.R.string.imp_matching_tracks)))
             if (!r.permalink.isNullOrBlank()) {
                 out.add(
                     TrackItem(

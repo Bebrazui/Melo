@@ -79,7 +79,7 @@ fun ImportScreen(
         ActivityResultContracts.OpenDocumentTree(),
     ) { uri ->
         if (uri != null) {
-            busy = true; success = null; status = "Читаю папку…"; done = 0; total = 0
+            busy = true; success = null; status = context.getString(com.melo.music.R.string.imp_reading_folder); done = 0; total = 0
             scope.launch {
                 runCatching {
                     val result = PlaylistImporter.importLocalFolder(context, uri)
@@ -87,11 +87,11 @@ fun ImportScreen(
                     result.tracks.forEach { PlaylistManager.addTrack(pl.id, it) }
                     result
                 }.onSuccess {
-                    success = "Импортировано: ${it.tracks.size} треков → «${it.name}»"
+                    success = context.getString(com.melo.music.R.string.imp_imported_result, it.tracks.size, it.name)
                     status = null
                     onImported()
                 }.onFailure {
-                    status = "Ошибка: ${it.message}"
+                    status = context.getString(com.melo.music.R.string.err_generic, it.message ?: "")
                 }
                 busy = false
             }
@@ -100,21 +100,21 @@ fun ImportScreen(
 
     val urlHint = when {
         service == PlaylistImporter.Service.YOUTUBE && mode == PlaylistImporter.Mode.FAVORITES ->
-            "Ссылка на публичный плейлист (лайки YouTube приватны)"
+            androidx.compose.ui.res.stringResource(com.melo.music.R.string.imp_hint_yt_likes)
         service == PlaylistImporter.Service.YOUTUBE ->
-            "Ссылка на плейлист YouTube Music"
+            androidx.compose.ui.res.stringResource(com.melo.music.R.string.imp_hint_yt_playlist)
         service == PlaylistImporter.Service.SOUNDCLOUD && mode == PlaylistImporter.Mode.FAVORITES ->
-            "Ссылка на твой профиль SoundCloud"
-        else -> "Ссылка на сет SoundCloud"
+            androidx.compose.ui.res.stringResource(com.melo.music.R.string.imp_hint_sc_profile)
+        else -> androidx.compose.ui.res.stringResource(com.melo.music.R.string.imp_hint_sc_set)
     }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Импорт плейлиста", fontWeight = FontWeight.Bold) },
+                title = { Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.import_playlist_title), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Назад")
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = androidx.compose.ui.res.stringResource(com.melo.music.R.string.cd_prev))
                     }
                 },
             )
@@ -127,7 +127,7 @@ fun ImportScreen(
                 .padding(horizontal = 20.dp),
         ) {
             Spacer(Modifier.height(8.dp))
-            Text("Откуда импортируем", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.imp_source_section), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 ChoiceCard(
@@ -144,7 +144,7 @@ fun ImportScreen(
                 ) { service = PlaylistImporter.Service.SOUNDCLOUD; success = null }
                 ChoiceCard(
                     icon = Icons.Rounded.Folder,
-                    label = "На устройстве",
+                    label = androidx.compose.ui.res.stringResource(com.melo.music.R.string.source_local),
                     selected = service == PlaylistImporter.Service.LOCAL,
                     modifier = Modifier.weight(1f),
                 ) { service = PlaylistImporter.Service.LOCAL; mode = null; success = null }
@@ -154,8 +154,7 @@ fun ImportScreen(
             if (service == PlaylistImporter.Service.LOCAL) {
                 Spacer(Modifier.height(20.dp))
                 Text(
-                    "Выбери папку с музыкой — все аудиофайлы из неё станут плейлистом " +
-                        "и будут играть офлайн.",
+                    androidx.compose.ui.res.stringResource(com.melo.music.R.string.imp_local_desc),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -167,24 +166,24 @@ fun ImportScreen(
                 ) {
                     Icon(Icons.Rounded.Folder, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(if (busy) "Импортирую…" else "Выбрать папку")
+                    Text(androidx.compose.ui.res.stringResource(if (busy) com.melo.music.R.string.imp_importing else com.melo.music.R.string.imp_choose_folder))
                 }
             }
 
             if (service != null && service != PlaylistImporter.Service.LOCAL) {
                 Spacer(Modifier.height(20.dp))
-                Text("Что импортируем", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.imp_what_section), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ChoiceCard(
                         icon = Icons.Rounded.LibraryMusic,
-                        label = "Плейлист",
+                        label = androidx.compose.ui.res.stringResource(com.melo.music.R.string.default_playlist_name),
                         selected = mode == PlaylistImporter.Mode.PLAYLIST,
                         modifier = Modifier.weight(1f),
                     ) { mode = PlaylistImporter.Mode.PLAYLIST }
                     ChoiceCard(
                         icon = Icons.Rounded.Favorite,
-                        label = "Любимые треки",
+                        label = androidx.compose.ui.res.stringResource(com.melo.music.R.string.imp_liked_tracks),
                         selected = mode == PlaylistImporter.Mode.FAVORITES,
                         modifier = Modifier.weight(1f),
                     ) { mode = PlaylistImporter.Mode.FAVORITES }
@@ -208,29 +207,29 @@ fun ImportScreen(
                         val md = mode ?: return@Button
                         success = null
                         busy = true
-                        status = "Начинаю…"; done = 0; total = 0
+                        status = context.getString(com.melo.music.R.string.imp_starting); done = 0; total = 0
                         scope.launch {
                             runCatching {
                                 val result = PlaylistImporter.import(context, svc, md, url) { p ->
                                     status = p.phase; done = p.done; total = p.total
                                 }
-                                if (result.tracks.isEmpty()) error("Треков не найдено")
+                                if (result.tracks.isEmpty()) error(context.getString(com.melo.music.R.string.no_tracks_found))
                                 val pl = PlaylistManager.create(result.name)
                                 result.tracks.forEach { PlaylistManager.addTrack(pl.id, it) }
                                 result
                             }.onSuccess {
-                                success = "Импортировано: ${it.tracks.size} треков → «${it.name}»"
+                                success = context.getString(com.melo.music.R.string.imp_imported_result, it.tracks.size, it.name)
                                 status = null
                                 onImported()
                             }.onFailure {
-                                status = "Ошибка: ${it.message}"
+                                status = context.getString(com.melo.music.R.string.err_generic, it.message ?: "")
                             }
                             busy = false
                         }
                     },
                     enabled = !busy && url.isNotBlank(),
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text(if (busy) "Импортирую…" else "Импортировать") }
+                ) { Text(androidx.compose.ui.res.stringResource(if (busy) com.melo.music.R.string.imp_importing else com.melo.music.R.string.imp_action)) }
             }
 
             if (busy) {

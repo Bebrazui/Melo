@@ -268,7 +268,7 @@ fun MusicMapScreen(
             val all = allDiscoveredDrops.values.toList()
             if (all.isNotEmpty() || ms.drops.isEmpty()) {
                 ms.drops = all
-                status = if (all.isEmpty()) "Здесь пока пусто — оставь первый трек" else "${all.size} треков на карте · двигай"
+                status = if (all.isEmpty()) com.melo.music.MeloApp.str(com.melo.music.R.string.map_empty_status) else com.melo.music.MeloApp.str(com.melo.music.R.string.map_count_status, all.size)
                 ms.render()
             }
         }
@@ -283,7 +283,7 @@ fun MusicMapScreen(
             known.forEach { allDiscoveredDrops[it.id] = it }
             if (known.isNotEmpty() && ms.drops.isEmpty()) {
                 ms.drops = known
-                status = "${known.size} треков на карте · двигай"
+                status = com.melo.music.MeloApp.str(com.melo.music.R.string.map_count_status, known.size)
                 ms.render()
             }
             reload()
@@ -351,10 +351,10 @@ fun MusicMapScreen(
 
     fun fetchLocationThenCaption(track: TrackItem) {
         val fused = LocationServices.getFusedLocationProviderClient(context)
-        status = "Определяю геолокацию…"
+        status = com.melo.music.MeloApp.str(com.melo.music.R.string.map_locating)
         fused.getCurrentLocation(Priority.PRIORITY_BALANCED_POWER_ACCURACY, null)
             .addOnSuccessListener { loc ->
-                if (loc == null) { status = "Не удалось получить геолокацию"; return@addOnSuccessListener }
+                if (loc == null) { status = com.melo.music.MeloApp.str(com.melo.music.R.string.map_loc_failed); return@addOnSuccessListener }
                 status = null
                 val geo = GeoPoint(loc.latitude, loc.longitude)
                 ms.userLocation = geo
@@ -362,7 +362,7 @@ fun MusicMapScreen(
                 pendingTrack = track
                 captionFor = loc.latitude to loc.longitude
             }
-            .addOnFailureListener { status = "Геолокация недоступна" }
+            .addOnFailureListener { status = com.melo.music.MeloApp.str(com.melo.music.R.string.map_loc_unavailable) }
     }
 
     var trackToDrop by remember { mutableStateOf<TrackItem?>(null) }
@@ -370,7 +370,7 @@ fun MusicMapScreen(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
         val t = trackToDrop
-        if (granted && t != null) fetchLocationThenCaption(t) else status = "Нужен доступ к геолокации"
+        if (granted && t != null) fetchLocationThenCaption(t) else status = com.melo.music.MeloApp.str(com.melo.music.R.string.map_loc_permission)
     }
     val speechLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult(),
@@ -425,7 +425,7 @@ fun MusicMapScreen(
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = "Назад",
+                            contentDescription = androidx.compose.ui.res.stringResource(com.melo.music.R.string.cd_prev),
                             modifier = Modifier.size(24.dp),
                         )
                     }
@@ -458,7 +458,7 @@ fun MusicMapScreen(
                         ) {
                             if (mapQuery.isEmpty()) {
                                 Text(
-                                    "Поиск треков",
+                                    androidx.compose.ui.res.stringResource(com.melo.music.R.string.map_search_hint),
                                     style = MaterialTheme.typography.bodyLarge,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -481,7 +481,7 @@ fun MusicMapScreen(
                             ) {
                                 Icon(
                                     Icons.Rounded.Close,
-                                    contentDescription = "Очистить",
+                                    contentDescription = androidx.compose.ui.res.stringResource(com.melo.music.R.string.cd_clear),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(20.dp),
                                 )
@@ -491,7 +491,7 @@ fun MusicMapScreen(
                             onClick = {
                                 val intent = android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                                     putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                                    putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "Поиск треков на карте")
+                                    putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, com.melo.music.MeloApp.str(com.melo.music.R.string.map_voice_prompt))
                                 }
                                 runCatching { speechLauncher.launch(intent) }
                             },
@@ -499,7 +499,7 @@ fun MusicMapScreen(
                         ) {
                             Icon(
                                 Icons.Rounded.Mic,
-                                contentDescription = "Голосовой поиск",
+                                contentDescription = androidx.compose.ui.res.stringResource(com.melo.music.R.string.cd_voice_search),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(22.dp),
                             )
@@ -605,7 +605,7 @@ fun MusicMapScreen(
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             Icons.Rounded.NearMe,
-                            contentDescription = "Мое местоположение",
+                            contentDescription = androidx.compose.ui.res.stringResource(com.melo.music.R.string.cd_my_location),
                             tint = MaterialTheme.colorScheme.onPrimary,
                             modifier = Modifier.size(36.dp),
                         )
@@ -672,7 +672,7 @@ fun MusicMapScreen(
                                         Box(contentAlignment = Alignment.Center) {
                                             Icon(
                                                 Icons.Rounded.Close,
-                                                contentDescription = "Закрыть",
+                                                contentDescription = androidx.compose.ui.res.stringResource(com.melo.music.R.string.action_close),
                                                 tint = MaterialTheme.colorScheme.onSurface,
                                                 modifier = Modifier.size(16.dp),
                                             )
@@ -706,7 +706,7 @@ fun MusicMapScreen(
                                 ) {
                                     Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
                                     Spacer(Modifier.width(6.dp))
-                                    Text("Слушать трек", fontWeight = FontWeight.Bold)
+                                    Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.map_listen_track), fontWeight = FontWeight.Bold)
                                 }
                                 Row(
                                     modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
@@ -716,7 +716,7 @@ fun MusicMapScreen(
                                     TextButton(onClick = { reportDrop = d }) {
                                         Icon(Icons.Rounded.Flag, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                         Spacer(Modifier.width(6.dp))
-                                        Text("Пожаловаться", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                                        Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.map_report), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                                     }
                                     if (MapModeration.isMyDrop(d.id, d.ownerId)) {
                                         TextButton(
@@ -727,7 +727,7 @@ fun MusicMapScreen(
                                         ) {
                                             Icon(Icons.Rounded.Delete, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
                                             Spacer(Modifier.width(6.dp))
-                                            Text("Удалить свой трек", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                                            Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.map_delete_own), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
                                         }
                                     }
                                 }
@@ -775,7 +775,7 @@ fun MusicMapScreen(
             Dialog(onDismissRequest = { captionFor = null }) {
                 Surface(shape = RoundedCornerShape(24.dp), color = GLASS) {
                     Column(modifier = Modifier.padding(20.dp)) {
-                        Text("Оставить здесь", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color.White)
+                        Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.map_drop_here_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color.White)
                         Spacer(Modifier.height(6.dp))
                         Text(
                             track?.let { "${it.uploader?.let { u -> "$u — " } ?: ""}${it.title}" } ?: "",
@@ -786,30 +786,30 @@ fun MusicMapScreen(
                         OutlinedTextField(
                             value = caption,
                             onValueChange = { if (it.length <= 200) caption = it },
-                            label = { Text("Описание (необязательно)") },
+                            label = { Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.map_caption_label)) },
                             shape = RoundedCornerShape(16.dp),
                             modifier = Modifier.fillMaxWidth(),
                         )
                         Spacer(Modifier.height(10.dp))
                         Text(
-                            "Размещая трек, вы подтверждаете, что не нарушаете авторские права. Музыка берётся из открытых источников и принадлежит правообладателям.",
+                            androidx.compose.ui.res.stringResource(com.melo.music.R.string.map_copyright_disclaimer),
                             style = MaterialTheme.typography.bodySmall,
                             color = Color.White.copy(alpha = 0.5f),
                         )
                         Spacer(Modifier.height(16.dp))
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                            TextButton(onClick = { captionFor = null }) { Text("Отмена") }
+                            TextButton(onClick = { captionFor = null }) { Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.action_cancel)) }
                             Spacer(Modifier.width(8.dp))
                             Button(onClick = {
                                 val t = track ?: return@Button
                                 captionFor = null
-                                status = "Публикую…"
+                                status = com.melo.music.MeloApp.str(com.melo.music.R.string.map_publishing)
                                 scope.launch {
                                     runCatching { DropsRepository.create(lat, lng, t, caption.trim()) }
-                                        .onSuccess { status = "Готово ✓"; reload() }
-                                        .onFailure { status = "Ошибка: ${it.message}" }
+                                        .onSuccess { status = com.melo.music.MeloApp.str(com.melo.music.R.string.map_published); reload() }
+                                        .onFailure { status = com.melo.music.MeloApp.str(com.melo.music.R.string.err_generic, it.message ?: "") }
                                 }
-                            }) { Text("Оставить") }
+                            }) { Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.map_drop_btn)) }
                         }
                     }
                 }
@@ -821,11 +821,16 @@ fun MusicMapScreen(
             Dialog(onDismissRequest = { reportDrop = null }) {
                 Surface(shape = RoundedCornerShape(24.dp), color = GLASS) {
                     Column(modifier = Modifier.padding(20.dp)) {
-                        Text("Пожаловаться", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color.White)
+                        Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.map_report), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color.White)
                         Spacer(Modifier.height(6.dp))
-                        Text("Что не так с этим пином?", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.7f))
+                        Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.map_report_question), style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.7f))
                         Spacer(Modifier.height(12.dp))
-                        listOf("Нарушает авторские права", "Спам или реклама", "Оскорбительный контент", "Другое").forEach { reason ->
+                        listOf(
+                            androidx.compose.ui.res.stringResource(com.melo.music.R.string.map_report_copyright),
+                            androidx.compose.ui.res.stringResource(com.melo.music.R.string.map_report_spam),
+                            androidx.compose.ui.res.stringResource(com.melo.music.R.string.map_report_offensive),
+                            androidx.compose.ui.res.stringResource(com.melo.music.R.string.map_report_other),
+                        ).forEach { reason ->
                             Text(
                                 reason,
                                 color = Color.White,
@@ -835,11 +840,11 @@ fun MusicMapScreen(
                                     .clickable {
                                         reportDrop = null
                                         selected = null
-                                        status = "Отправляю жалобу…"
+                                        status = com.melo.music.MeloApp.str(com.melo.music.R.string.map_reporting)
                                         scope.launch {
                                             DropsRepository.report(d, reason)
-                                                .onSuccess { status = "Жалоба отправлена, пин скрыт"; reload() }
-                                                .onFailure { status = "Не удалось отправить жалобу" }
+                                                .onSuccess { status = com.melo.music.MeloApp.str(com.melo.music.R.string.map_reported); reload() }
+                                                .onFailure { status = com.melo.music.MeloApp.str(com.melo.music.R.string.map_report_failed) }
                                         }
                                     }
                                     .padding(vertical = 12.dp),
@@ -861,28 +866,28 @@ fun MusicMapScreen(
                 ) {
                     Column(modifier = Modifier.padding(22.dp)) {
                         Text(
-                            "Удалить свой трек?",
+                            androidx.compose.ui.res.stringResource(com.melo.music.R.string.map_delete_confirm_title),
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            "«${d.title}» исчезнет с карты.",
+                            androidx.compose.ui.res.stringResource(com.melo.music.R.string.map_delete_confirm_body, d.title),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Spacer(Modifier.height(20.dp))
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                             TextButton(onClick = { confirmDeleteDrop = null }) {
-                                Text("Отмена", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.action_cancel), color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Spacer(Modifier.width(8.dp))
                             Button(
                                 onClick = {
                                     confirmDeleteDrop = null
                                     selected = null
-                                    status = "Удаляю…"
+                                    status = com.melo.music.MeloApp.str(com.melo.music.R.string.map_deleting)
                                     scope.launch {
                                         MapModeration.unmarkMyDrop(d.id)
                                         MapModeration.hide(d.id)
@@ -890,7 +895,7 @@ fun MusicMapScreen(
                                         ms.drops = allDiscoveredDrops.values.toList()
                                         ms.render()
                                         runCatching { DropsRepository.delete(d.id) }
-                                        status = "Трек удалён с карты"
+                                        status = com.melo.music.MeloApp.str(com.melo.music.R.string.map_deleted)
                                         reload()
                                     }
                                 },
@@ -899,7 +904,7 @@ fun MusicMapScreen(
                                     contentColor = MaterialTheme.colorScheme.onError,
                                 ),
                             ) {
-                                Text("Удалить")
+                                Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.action_delete))
                             }
                         }
                     }
@@ -933,7 +938,7 @@ private fun DropButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
         )
         Spacer(Modifier.width(8.dp))
         Text(
-            "Оставить Трек",
+            androidx.compose.ui.res.stringResource(com.melo.music.R.string.map_drop_track_fab),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onPrimary,
@@ -982,7 +987,7 @@ private fun TrackPickerSheet(
             )
             Spacer(Modifier.height(16.dp))
             Text(
-                "Что оставить на карте?",
+                androidx.compose.ui.res.stringResource(com.melo.music.R.string.map_picker_title),
                 style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp),
                 fontWeight = FontWeight.Black,
                 color = Color.White,
@@ -991,9 +996,9 @@ private fun TrackPickerSheet(
 
             // Сегменты-вкладки (Expressive Pills)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                PickerTab("Избранное", Icons.Rounded.Favorite, tab == 0, Modifier.weight(1f)) { tab = 0; openPlaylist = null }
-                PickerTab("Плейлисты", Icons.Rounded.QueueMusic, tab == 1, Modifier.weight(1f)) { tab = 1 }
-                PickerTab("Поиск", Icons.Rounded.Search, tab == 2, Modifier.weight(1f)) { tab = 2 }
+                PickerTab(androidx.compose.ui.res.stringResource(com.melo.music.R.string.nav_favorites), Icons.Rounded.Favorite, tab == 0, Modifier.weight(1f)) { tab = 0; openPlaylist = null }
+                PickerTab(androidx.compose.ui.res.stringResource(com.melo.music.R.string.playlists_title), Icons.Rounded.QueueMusic, tab == 1, Modifier.weight(1f)) { tab = 1 }
+                PickerTab(androidx.compose.ui.res.stringResource(com.melo.music.R.string.map_tab_search), Icons.Rounded.Search, tab == 2, Modifier.weight(1f)) { tab = 2 }
             }
             Spacer(Modifier.height(16.dp))
 
@@ -1032,7 +1037,7 @@ private fun TrackPickerSheet(
                                         Column(Modifier.weight(1f)) {
                                             Text(p.name, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1)
                                             Spacer(Modifier.height(2.dp))
-                                            Text("${p.tracks.size} треков", color = Color.White.copy(alpha = 0.6f), style = MaterialTheme.typography.bodySmall)
+                                            Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.tracks_count, p.tracks.size), color = Color.White.copy(alpha = 0.6f), style = MaterialTheme.typography.bodySmall)
                                         }
                                     }
                                 }
@@ -1042,7 +1047,7 @@ private fun TrackPickerSheet(
                         Column(Modifier.fillMaxSize()) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 IconButton(onClick = { openPlaylist = null }) {
-                                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Назад", tint = Color.White)
+                                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = androidx.compose.ui.res.stringResource(com.melo.music.R.string.cd_prev), tint = Color.White)
                                 }
                                 Text(pl.name, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1)
                             }
@@ -1054,7 +1059,7 @@ private fun TrackPickerSheet(
                     OutlinedTextField(
                         value = query,
                         onValueChange = { query = it },
-                        label = { Text("Поиск трека") },
+                        label = { Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.map_search_track_label)) },
                         singleLine = true,
                         shape = RoundedCornerShape(18.dp),
                         modifier = Modifier.fillMaxWidth(),
@@ -1092,7 +1097,7 @@ private fun PickerTab(label: String, icon: androidx.compose.ui.graphics.vector.I
 private fun TrackList(tracks: List<TrackItem>, onPick: (TrackItem) -> Unit) {
     if (tracks.isEmpty()) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text("Пусто", color = Color.White.copy(alpha = 0.4f))
+            Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.map_empty_list), color = Color.White.copy(alpha = 0.4f))
         }
         return
     }

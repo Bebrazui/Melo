@@ -69,7 +69,7 @@ object SoundCloudResolver {
         var clientId = SoundCloudFix.ensure(appContext)
             ?: run {
                 FileLog.e(TAG, "SoundCloud client_id unavailable")
-                throw IllegalStateException("SoundCloud client_id недоступен")
+                throw IllegalStateException(com.melo.music.MeloApp.str(com.melo.music.R.string.err_sc_no_client_id))
             }
         FileLog.i(TAG, "Using client_id: $clientId")
 
@@ -78,7 +78,7 @@ object SoundCloudResolver {
             val finalUrl = resolveTranscodingUrl(url, clientId, null)
                 ?: run {
                     FileLog.e(TAG, "Failed to resolve transcoding url: $url")
-                    throw IllegalStateException("Не удалось получить поток из transcoding URL")
+                    throw IllegalStateException(com.melo.music.MeloApp.str(com.melo.music.R.string.err_sc_transcoding_failed))
                 }
             FileLog.i(TAG, "Transcoding direct resolve OK: ${finalUrl.take(60)}")
             return@withContext ResolvedTrack(
@@ -99,7 +99,7 @@ object SoundCloudResolver {
                     FileLog.w(TAG, "SoundCloud resolve returned 401/403 with $clientId, refreshing...")
                     SoundCloudFix.invalidate(appContext)
                     clientId = SoundCloudFix.ensure(appContext)
-                        ?: throw IllegalStateException("SoundCloud client_id недоступен")
+                        ?: throw IllegalStateException(com.melo.music.MeloApp.str(com.melo.music.R.string.err_sc_no_client_id))
                 }
                 is FetchTrackResult.NetworkError -> {
                     FileLog.w(TAG, "SoundCloud resolve network error (attempt $attempt): ${r.message}")
@@ -110,19 +110,19 @@ object SoundCloudResolver {
 
         if (trackJson == null) {
             FileLog.e(TAG, "fetchTrackJson failed for $url")
-            throw IllegalStateException("SoundCloud: не удалось получить данные трека")
+            throw IllegalStateException(com.melo.music.MeloApp.str(com.melo.music.R.string.err_sc_track_data_failed))
         }
 
         val trackAuth = trackJson.optString("track_authorization", "")
         val media = trackJson.optJSONObject("media")
             ?: run {
                 FileLog.e(TAG, "No media object in trackJson")
-                throw IllegalStateException("SoundCloud трек не содержит медиа информации")
+                throw IllegalStateException(com.melo.music.MeloApp.str(com.melo.music.R.string.err_sc_no_media))
             }
         val transcodings = media.optJSONArray("transcodings")
             ?: run {
                 FileLog.e(TAG, "No transcodings in trackJson")
-                throw IllegalStateException("SoundCloud трек не содержит аудио потоков")
+                throw IllegalStateException(com.melo.music.MeloApp.str(com.melo.music.R.string.err_sc_no_streams))
             }
 
         FileLog.i(TAG, "Found ${transcodings.length()} transcodings, trackAuth=${trackAuth.isNotBlank()}")
@@ -179,7 +179,7 @@ object SoundCloudResolver {
 
         if (candidateTranscodings.isEmpty()) {
             FileLog.e(TAG, "No available stream found in transcodings")
-            throw IllegalStateException("SoundCloud: не найден доступный аудио поток для этого трека")
+            throw IllegalStateException(com.melo.music.MeloApp.str(com.melo.music.R.string.err_sc_no_available_stream))
         }
 
         FileLog.i(TAG, "Testing ${candidateTranscodings.size} transcodings (hlsAac=${hlsAac.size}, prog=${progMp3.size}, hlsMp3=${hlsMp3.size}, snipped=${snippedList.size})...")
@@ -207,7 +207,7 @@ object SoundCloudResolver {
 
         if (finalAudioStreamUrl.isNullOrBlank()) {
             FileLog.e(TAG, "Failed to get audio stream from all transcoding urls")
-            throw IllegalStateException("Не удалось получить аудио поток от SoundCloud CDN")
+            throw IllegalStateException(com.melo.music.MeloApp.str(com.melo.music.R.string.err_sc_cdn_failed))
         }
 
         // 7. Метаданные

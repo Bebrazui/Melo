@@ -92,22 +92,22 @@ object TrackDownloader {
         val appContext = context.applicationContext
         val toDownload = items.filter { !OfflineManager.isOffline(it.url) }
         if (toDownload.isEmpty()) {
-            toast(appContext, "Все треки из этого списка уже скачаны")
+            toast(appContext, com.melo.music.MeloApp.str(com.melo.music.R.string.dl_all_already_downloaded))
             return
         }
 
         if (!isBatchDownloading.compareAndSet(false, true)) {
-            toast(appContext, "Загрузка уже идёт...")
+            toast(appContext, com.melo.music.MeloApp.str(com.melo.music.R.string.dl_already_in_progress))
             return
         }
 
-        toast(appContext, "Скачивание ${toDownload.size} треков начато")
+        toast(appContext, com.melo.music.MeloApp.str(com.melo.music.R.string.dl_batch_started, toDownload.size))
         scope.launch {
             try {
                 toDownload.forEachIndexed { index, track ->
                     downloadSingleTrack(appContext, track, batchIndex = index + 1, batchTotal = toDownload.size)
                 }
-                toast(appContext, "Все ${toDownload.size} треков успешно скачаны!")
+                toast(appContext, com.melo.music.MeloApp.str(com.melo.music.R.string.dl_batch_finished, toDownload.size))
             } finally {
                 isBatchDownloading.set(false)
             }
@@ -134,7 +134,7 @@ object TrackDownloader {
                 if (existingUri != null) {
                     if (OfflineManager.isPlayableLocal(context, existingUri)) {
                         OfflineManager.add(item.url, existingUri, label)
-                        if (batchIndex == null) toast(context, "Уже скачано")
+                        if (batchIndex == null) toast(context, com.melo.music.MeloApp.str(com.melo.music.R.string.dl_already_downloaded))
                         return
                     }
                     // Битый файл (например, fMP4-склейка под видом .mp3) — вычищаем.
@@ -144,7 +144,7 @@ object TrackDownloader {
             }
 
             val prefix = if (batchIndex != null && batchTotal != null) "[$batchIndex/$batchTotal] " else ""
-            notifyProgress(context, notifId, "$prefix$label", "Получение ссылки...", 0, indeterminate = true)
+            notifyProgress(context, notifId, "$prefix$label", com.melo.music.MeloApp.str(com.melo.music.R.string.dl_getting_link), 0, indeterminate = true)
 
             val fallbackQuery = listOfNotNull(item.title, item.uploader).joinToString(" ").takeIf { it.isNotBlank() }
             // preferProgressive: для офлайна нужен цельный progressive-поток — HLS-сегменты
@@ -166,7 +166,7 @@ object TrackDownloader {
             val id3 = runCatching { buildId3v2(item.title, item.uploader, artworkBytes) }
                 .getOrDefault(ByteArray(0))
 
-            notifyProgress(context, notifId, "$prefix$label", "Скачивание аудио...", 5, indeterminate = false)
+            notifyProgress(context, notifId, "$prefix$label", com.melo.music.MeloApp.str(com.melo.music.R.string.dl_downloading_audio), 5, indeterminate = false)
 
             // 4. Скачивание аудио (до 2 попыток: при таймауте/SOCKS пере-резолвим свежую ссылку)
             var currentResolved = resolved
@@ -179,14 +179,14 @@ object TrackDownloader {
                         val playlistText = httpClient.newCall(
                             Request.Builder().url(currentResolved.audioUrl).header("User-Agent", USER_AGENT).build()
                         ).execute().use { resp ->
-                            if (!resp.isSuccessful) throw Exception("Ошибка загрузки HLS плейлиста: HTTP ${resp.code}")
-                            resp.body?.string() ?: throw Exception("Пустой HLS плейлист")
+                            if (!resp.isSuccessful) throw Exception(com.melo.music.MeloApp.str(com.melo.music.R.string.dl_hls_error, resp.code))
+                            resp.body?.string() ?: throw Exception(com.melo.music.MeloApp.str(com.melo.music.R.string.dl_hls_empty))
                         }
                         val segments = playlistText.lineSequence()
                             .map { it.trim() }
                             .filter { it.startsWith("http://") || it.startsWith("https://") }
                             .toList()
-                        if (segments.isEmpty()) throw Exception("В HLS плейлисте нет аудио сегментов")
+                        if (segments.isEmpty()) throw Exception(com.melo.music.MeloApp.str(com.melo.music.R.string.dl_hls_no_segments))
 
                         val initSegment = Regex("""#EXT-X-MAP:.*URI="([^"]+)"""")
                             .find(playlistText)?.groupValues?.getOrNull(1)
@@ -206,12 +206,12 @@ object TrackDownloader {
                             val segBytes = httpClient.newCall(
                                 Request.Builder().url(segUrl).header("User-Agent", USER_AGENT).build()
                             ).execute().use { r ->
-                                if (!r.isSuccessful) throw Exception("Ошибка сегмента: HTTP ${r.code}")
+                                if (!r.isSuccessful) throw Exception(com.melo.music.MeloApp.str(com.melo.music.R.string.dl_segment_error, r.code))
                                 r.body?.bytes() ?: ByteArray(0)
                             }
                             out.write(segBytes)
                             val pct = ((i + 1) * 90 / totalSegs) + 5
-                            val mbText = String.format(Locale.US, "Сегмент %d / %d (%.1f МБ)", i + 1, totalSegs, out.size() / 1048576f)
+                            val mbText = com.melo.music.MeloApp.str(com.melo.music.R.string.dl_segment_progress, i + 1, totalSegs, out.size() / 1048576f)
                             notifyProgress(context, notifId, "$prefix$label", mbText, pct.coerceIn(5, 98), indeterminate = false)
                         }
                         out.toByteArray()
@@ -223,8 +223,8 @@ object TrackDownloader {
                             .build()
 
                         httpClient.newCall(mp3Request).execute().use { resp ->
-                            if (!resp.isSuccessful) throw Exception("Сервер вернул ошибку: HTTP ${resp.code}")
-                            val body = resp.body ?: throw Exception("Пустой ответ от сервера")
+                            if (!resp.isSuccessful) throw Exception(com.melo.music.MeloApp.str(com.melo.music.R.string.dl_server_error, resp.code))
+                            val body = resp.body ?: throw Exception(com.melo.music.MeloApp.str(com.melo.music.R.string.dl_empty_response))
                             val total = body.contentLength()
                             val estimatedTotal = if (total > 0) total else (item.durationSeconds.coerceAtLeast(60) * 16_000L)
                             val input = body.byteStream()
@@ -242,9 +242,9 @@ object TrackDownloader {
                                 val pct = ((downloaded * 100) / estimatedTotal).toInt().coerceIn(5, 98)
                                 if (pct >= lastPct + 4) {
                                     val mbText = if (total > 0) {
-                                        String.format(Locale.US, "%.1f / %.1f МБ", downloaded / 1048576f, total / 1048576f)
+                                        com.melo.music.MeloApp.str(com.melo.music.R.string.dl_progress_total, downloaded / 1048576f, total / 1048576f)
                                     } else {
-                                        String.format(Locale.US, "%.1f МБ", downloaded / 1048576f)
+                                        com.melo.music.MeloApp.str(com.melo.music.R.string.dl_progress_current, downloaded / 1048576f)
                                     }
                                     notifyProgress(context, notifId, "$prefix$label", mbText, pct, indeterminate = false)
                                     lastPct = pct
@@ -260,10 +260,10 @@ object TrackDownloader {
                     if (attempt == 1) {
                         val altUrl = resolved.altAudioUrls.firstOrNull()
                         if (altUrl != null && altUrl != currentResolved.audioUrl) {
-                            notifyProgress(context, notifId, "$prefix$label", "Пробуем другой поток...", 5, indeterminate = true)
+                            notifyProgress(context, notifId, "$prefix$label", com.melo.music.MeloApp.str(com.melo.music.R.string.dl_trying_alt_stream), 5, indeterminate = true)
                             currentResolved = currentResolved.copy(audioUrl = altUrl)
                         } else {
-                            notifyProgress(context, notifId, "$prefix$label", "Повторное подключение...", 5, indeterminate = true)
+                            notifyProgress(context, notifId, "$prefix$label", com.melo.music.MeloApp.str(com.melo.music.R.string.dl_reconnecting), 5, indeterminate = true)
                             currentResolved = Extractor.resolveAudioUrl(
                                 context, item.url, fallbackQuery, item.title, item.uploader, preferProgressive = true,
                             )
@@ -271,14 +271,14 @@ object TrackDownloader {
                     }
                 }
             }
-            val finalAudioBytes = mp3Bytes ?: throw (lastDlError ?: Exception("Не удалось скачать аудио"))
+            val finalAudioBytes = mp3Bytes ?: throw (lastDlError ?: Exception(com.melo.music.MeloApp.str(com.melo.music.R.string.dl_failed_audio)))
 
             // 5. Определяем реальный контейнер потока и сохраняем в Music/Melo.
             // Раньше сюда всегда дописывался ID3-тег и файл назывался .mp3 с MIME audio/mpeg —
             // для WebM/fMP4 это ломало файл, и Media3 отдавал 3003 (контейнер не поддерживается).
             val format = AudioContainer.detect(finalAudioBytes)
             if (!format.isPlayable) {
-                throw Exception("Аудио в неподдерживаемом формате (повреждённый поток)")
+                throw Exception(com.melo.music.MeloApp.str(com.melo.music.R.string.dl_unsupported_format))
             }
             val filename = "$baseName.${format.extension}"
             // ID3-тег умеет читать только MP3; для остальных контейнеров он ломает файл.
@@ -305,7 +305,7 @@ object TrackDownloader {
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             if (nm.getNotificationChannel(DL_CHANNEL) == null) {
                 nm.createNotificationChannel(
-                    NotificationChannel(DL_CHANNEL, "Загрузки", NotificationManager.IMPORTANCE_LOW),
+                    NotificationChannel(DL_CHANNEL, com.melo.music.MeloApp.str(com.melo.music.R.string.dl_channel_name), NotificationManager.IMPORTANCE_LOW),
                 )
             }
         }
@@ -336,8 +336,8 @@ object TrackDownloader {
                 if (ok) android.R.drawable.stat_sys_download_done
                 else android.R.drawable.stat_notify_error,
             )
-            .setContentTitle(if (ok) "Скачано ✓" else "Ошибка скачивания")
-            .setContentText(if (ok) label else (error ?: "неизвестная ошибка"))
+            .setContentTitle(if (ok) com.melo.music.MeloApp.str(com.melo.music.R.string.dl_notif_done) else com.melo.music.MeloApp.str(com.melo.music.R.string.dl_notif_failed))
+            .setContentText(if (ok) label else (error ?: com.melo.music.MeloApp.str(com.melo.music.R.string.dl_unknown_error)))
             .setOngoing(false)
             .setAutoCancel(true)
             .build()
@@ -373,7 +373,7 @@ object TrackDownloader {
             if (uri != null) {
                 try {
                     resolver.openOutputStream(uri)?.use { it.write(bytes) }
-                        ?: throw Exception("Не удалось открыть поток записи MediaStore")
+                        ?: throw Exception(com.melo.music.MeloApp.str(com.melo.music.R.string.dl_mediastore_open_failed))
                     val done = ContentValues().apply { put(MediaStore.Audio.Media.IS_PENDING, 0) }
                     resolver.update(uri, done, null, null)
                     return uri.toString()
@@ -391,10 +391,10 @@ object TrackDownloader {
                 put(MediaStore.Downloads.IS_PENDING, 1)
             }
             val dlUri = resolver.insert(dlCollection, dlValues)
-                ?: throw Exception("MediaStore не вернул URI")
+                ?: throw Exception(com.melo.music.MeloApp.str(com.melo.music.R.string.dl_mediastore_no_uri))
             try {
                 resolver.openOutputStream(dlUri)?.use { it.write(bytes) }
-                    ?: throw Exception("Не удалось открыть поток записи MediaStore")
+                    ?: throw Exception(com.melo.music.MeloApp.str(com.melo.music.R.string.dl_mediastore_open_failed))
                 dlValues.clear()
                 dlValues.put(MediaStore.Downloads.IS_PENDING, 0)
                 resolver.update(dlUri, dlValues, null, null)
