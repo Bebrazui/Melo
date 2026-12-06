@@ -61,9 +61,9 @@ Melo — открытый музыкальный плеер для Android (пл
 ## Скриншоты
 
 <div align="center">
-  <img src="docs/media/year_review.png" alt="Итоги года" width="260" />
-  <img src="docs/media/year_review_artists.png" alt="Топ артистов" width="260" />
-  <img src="docs/media/year_review_tracks.png" alt="Топ треков" width="260" />
+  <img src="docs/media/home.png" alt="Главная и волна Sea" width="260" />
+  <img src="docs/media/player.png" alt="Плеер" width="260" />
+  <img src="docs/media/artist.png" alt="Экран исполнителя" width="260" />
 </div>
 
 ---

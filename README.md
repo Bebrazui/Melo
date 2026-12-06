@@ -61,9 +61,9 @@ Melo is an open-source music player and streaming client for Android (with a com
 ## Previews
 
 <div align="center">
-  <img src="docs/media/year_review.png" alt="Year Review" width="260" />
-  <img src="docs/media/year_review_artists.png" alt="Top Artists" width="260" />
-  <img src="docs/media/year_review_tracks.png" alt="Top Tracks" width="260" />
+  <img src="docs/media/home.png" alt="Home & Sea" width="260" />
+  <img src="docs/media/player.png" alt="Now Playing" width="260" />
+  <img src="docs/media/artist.png" alt="Artist Screen" width="260" />
 </div>
 
 ---
