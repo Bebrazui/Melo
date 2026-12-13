@@ -282,7 +282,7 @@ import kotlin.math.roundToInt
  * Использует ButtonGroup со встроенными toggleableItem и автоматической анимацией ширины (animatedWidth).
  * Компактно располагается под обложкой прямо над названием трека в цвет текущей обложки.
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun ExpressiveSpeedButtonGroup(
     speed: Float,
@@ -291,15 +291,10 @@ internal fun ExpressiveSpeedButtonGroup(
     onOpenFxPanel: () -> Unit,
     accent: Color,
     modifier: Modifier = Modifier,
+    onLongPressSlowed: () -> Unit = {},
+    onLongPressSpeed: () -> Unit = {},
 ) {
-    val buttonTexts = remember { listOf("Slowed", "Original", "Speed") }
-    val buttonIcons = remember {
-        listOf(
-            Icons.Rounded.SlowMotionVideo,
-            Icons.Rounded.PlayArrow,
-            Icons.Rounded.Bolt,
-        )
-    }
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val speeds = remember { listOf(0.93f, 1.0f, 1.15f) }
 
     val isDarkAccent = accent.luminance() < 0.40f
@@ -344,24 +339,67 @@ internal fun ExpressiveSpeedButtonGroup(
                 expandedRatio = 0f,
                 horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
             ) {
-                buttonTexts.forEachIndexed { index, label ->
+                val buttons = listOf(
+                    Triple(
+                        if (speed < 0.985f && kotlin.math.abs(speed - 0.93f) >= 0.015f) {
+                            String.format(java.util.Locale.US, "%.2fx", speed)
+                        } else "Slowed",
+                        Icons.Rounded.SlowMotionVideo,
+                        0,
+                    ),
+                    Triple("Original", Icons.Rounded.PlayArrow, 1),
+                    Triple(
+                        if (speed > 1.015f && kotlin.math.abs(speed - 1.15f) >= 0.015f) {
+                            String.format(java.util.Locale.US, "%.2fx", speed)
+                        } else "Speed",
+                        Icons.Rounded.Bolt,
+                        2,
+                    ),
+                )
+                buttons.forEach { (label, icon, index) ->
                     val targetSpeed = speeds[index]
-                    val isChecked = kotlin.math.abs(speed - targetSpeed) < 0.015f
-                    ToggleButton(
-                        checked = isChecked,
-                        onCheckedChange = {
-                            ClickFeedback.play()
-                            onSetSpeed(targetSpeed)
-                        },
-                        modifier = Modifier.weight(1f),
-                        contentPadding = PaddingValues(horizontal = 2.dp, vertical = 6.dp),
+                    val isChecked = when (index) {
+                        0 -> speed < 0.985f
+                        1 -> kotlin.math.abs(speed - 1.0f) <= 0.015f
+                        else -> speed > 1.015f
+                    }
+                    Surface(
+                        shape = CircleShape,
+                        color = if (isChecked) activeColor else speedColorScheme.surfaceContainer,
+                        contentColor = if (isChecked) activeOnColor else speedColorScheme.onSurface,
+                        border = if (isChecked) null else androidx.compose.foundation.BorderStroke(1.dp, speedColorScheme.outline),
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(CircleShape)
+                            .combinedClickable(
+                                onClick = {
+                                    ClickFeedback.play()
+                                    onSetSpeed(targetSpeed)
+                                },
+                                onLongClick = when (index) {
+                                    0 -> {
+                                        {
+                                            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                                            onLongPressSlowed()
+                                        }
+                                    }
+                                    2 -> {
+                                        {
+                                            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                                            onLongPressSpeed()
+                                        }
+                                    }
+                                    else -> null
+                                },
+                            ),
                     ) {
                         Row(
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center,
                         ) {
                             Icon(
-                                imageVector = if (isChecked && targetSpeed == 1.0f) Icons.Rounded.Check else buttonIcons[index],
+                                imageVector = if (isChecked && targetSpeed == 1.0f) Icons.Rounded.Check else icon,
                                 contentDescription = label,
                                 modifier = Modifier.size(13.dp),
                             )
@@ -404,6 +442,149 @@ internal fun ExpressiveSpeedButtonGroup(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+internal fun SpeedFineTuneBottomSheet(
+    isSlowed: Boolean,
+    speed: Float,
+    trackTitle: String?,
+    onSetSpeed: (Float) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    val minSpeed = if (isSlowed) 0.50f else 1.01f
+    val maxSpeed = if (isSlowed) 0.99f else 2.00f
+    val presets = if (isSlowed) listOf(0.75f, 0.85f, 0.90f, 0.93f) else listOf(1.10f, 1.15f, 1.25f, 1.50f)
+    val clamped = speed.coerceIn(minSpeed, maxSpeed)
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = cs.surface,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 40.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = androidx.compose.ui.res.stringResource(
+                            if (isSlowed) com.melo.music.R.string.fx_slowed_tune_title
+                            else com.melo.music.R.string.fx_speed_tune_title,
+                        ),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = cs.onSurface,
+                    )
+                    Text(
+                        text = buildString {
+                            append(androidx.compose.ui.res.stringResource(com.melo.music.R.string.fx_for_this_track))
+                            if (!trackTitle.isNullOrBlank()) append(" · ").append(trackTitle)
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = cs.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                TextButton(
+                    onClick = {
+                        ClickFeedback.play()
+                        onSetSpeed(1.0f)
+                    },
+                ) {
+                    Text(androidx.compose.ui.res.stringResource(com.melo.music.R.string.fx_reset_speed), color = cs.primary)
+                }
+            }
+
+            Spacer(Modifier.height(18.dp))
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                OutlinedButton(
+                    onClick = {
+                        ClickFeedback.play()
+                        val next = ((clamped - 0.05f) * 100f).toInt() / 100f
+                        onSetSpeed(next.coerceIn(minSpeed, maxSpeed))
+                    },
+                ) {
+                    Text("-0.05x")
+                }
+                Text(
+                    text = String.format(java.util.Locale.US, "%.2fx", speed),
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = cs.primary,
+                )
+                OutlinedButton(
+                    onClick = {
+                        ClickFeedback.play()
+                        val next = ((clamped + 0.05f) * 100f).toInt() / 100f
+                        onSetSpeed(next.coerceIn(minSpeed, maxSpeed))
+                    },
+                ) {
+                    Text("+0.05x")
+                }
+            }
+
+            Spacer(Modifier.height(10.dp))
+
+            Slider(
+                value = clamped,
+                onValueChange = { raw ->
+                    val rounded = kotlin.math.round(raw * 100f) / 100f
+                    onSetSpeed(rounded.coerceIn(minSpeed, maxSpeed))
+                },
+                valueRange = minSpeed..maxSpeed,
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            Spacer(Modifier.height(10.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                presets.forEach { preset ->
+                    val active = kotlin.math.abs(speed - preset) < 0.01f
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (active) cs.primary else cs.surfaceContainerHigh,
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable {
+                                ClickFeedback.play()
+                                onSetSpeed(preset)
+                            },
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.padding(vertical = 10.dp),
+                        ) {
+                            Text(
+                                text = String.format(java.util.Locale.US, "%.2fx", preset),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (active) cs.onPrimary else cs.onSurface,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
 internal fun AudioFxBottomSheet(
     bassBoost: Boolean,
     onSetBassBoost: (Boolean) -> Unit,
@@ -416,6 +597,7 @@ internal fun AudioFxBottomSheet(
     onResetAll: () -> Unit,
     accent: Color,
     onDismiss: () -> Unit,
+    trackTitle: String? = null,
 ) {
     val cs = MaterialTheme.colorScheme
     val isDark = cs.background.luminance() < 0.5f
@@ -439,13 +621,24 @@ internal fun AudioFxBottomSheet(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text(
-                    text = androidx.compose.ui.res.stringResource(com.melo.music.R.string.fx_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = titleColor,
-                    modifier = Modifier.weight(1f),
-                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = androidx.compose.ui.res.stringResource(com.melo.music.R.string.fx_title),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = titleColor,
+                    )
+                    Text(
+                        text = buildString {
+                            append(androidx.compose.ui.res.stringResource(com.melo.music.R.string.fx_for_this_track))
+                            if (!trackTitle.isNullOrBlank()) append(" · ").append(trackTitle)
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = subColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 TextButton(onClick = {
                     ClickFeedback.play()
                     onResetAll()

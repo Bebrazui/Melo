@@ -556,4 +556,8 @@
     <string name="pp_s7_p1">Мы можем обновлять эту Политику. Актуальная версия всегда доступна в приложении; дата обновления указана выше.</string>
     <string name="pp_s8_title">8. Контакты</string>
     <string name="pp_s8_p1">По любым вопросам, связанным с конфиденциальностью: %1$s.</string>
+    <string name="fx_for_this_track">Только для этого трека</string>
+    <string name="fx_slowed_tune_title">Замедление</string>
+    <string name="fx_speed_tune_title">Ускорение</string>
+    <string name="fx_reset_speed">Сброс 1.00x</string>
 </resources>

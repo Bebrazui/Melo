@@ -357,6 +357,7 @@ internal fun FullPlayer(
     var isCollapsing by remember { mutableStateOf(false) }
     var showSpeed by remember { mutableStateOf(false) }
     var showFxSheet by remember { mutableStateOf(false) }
+    var speedTuneSlowed by remember { mutableStateOf<Boolean?>(null) }
     var fullArtBounds by remember { mutableStateOf<Rect?>(null) }
     var fullControlsCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
 
@@ -1722,6 +1723,8 @@ internal fun FullPlayer(
                                         hasActiveFx = bassBoost || crushAmount > 0.01f || kotlin.math.abs(pitchSemi) > 0.01f || noteShiftSeed != 0L,
                                         onOpenFxPanel = { showFxSheet = true },
                                         accent = artColor,
+                                        onLongPressSlowed = { speedTuneSlowed = true },
+                                        onLongPressSpeed = { speedTuneSlowed = false },
                                     )
                                 }
                             }
@@ -1809,6 +1812,8 @@ internal fun FullPlayer(
                                 hasActiveFx = bassBoost || crushAmount > 0.01f || kotlin.math.abs(pitchSemi) > 0.01f || noteShiftSeed != 0L,
                                 onOpenFxPanel = { showFxSheet = true },
                                 accent = artColor,
+                                onLongPressSlowed = { speedTuneSlowed = true },
+                                onLongPressSpeed = { speedTuneSlowed = false },
                             )
                         }
                     }
@@ -1949,6 +1954,17 @@ internal fun FullPlayer(
                 onResetAll = onResetAudioFx,
                 accent = artColor,
                 onDismiss = { showFxSheet = false },
+                trackTitle = item.title,
+            )
+        }
+
+        speedTuneSlowed?.let { isSlowed ->
+            SpeedFineTuneBottomSheet(
+                isSlowed = isSlowed,
+                speed = speed,
+                trackTitle = item.title,
+                onSetSpeed = onSetSpeed,
+                onDismiss = { speedTuneSlowed = null },
             )
         }
     }

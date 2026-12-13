@@ -493,13 +493,19 @@ fun PlayerScreen(
         EqualizerManager.setCrushAmount(cr)
         EqualizerManager.setNoteShiftSeed(ns)
 
-        nowPlaying = nowPlaying?.copy(
+        val updated = nowPlaying?.copy(
             speed = sp,
             bassBoost = bb,
             crush = cr,
             pitchSemi = ps,
             noteShiftSeed = ns,
         )
+        nowPlaying = updated
+        if (updated != null && playingIndex in playingList.indices && playingList[playingIndex].url == updated.url) {
+            val newList = playingList.toMutableList().also { it[playingIndex] = updated }
+            playingList = newList
+            com.melo.music.playback.PlaybackService.setQueue(newList, playingIndex)
+        }
     }
 
     fun setSpeed(value: Float) {
@@ -797,9 +803,14 @@ fun PlayerScreen(
                         val thumb = it.thumbnailUrl?.takeIf { t -> t.isNotBlank() } ?: item.thumbnailUrl
                         val resolvedWithArtist = it.copy(title = cleanTitle, artist = cleanArtist, thumbnailUrl = thumb)
                         onPlayResolved(resolvedWithArtist)
-                        // Сохранённая slowed/sped up/bass версия играет со своими параметрами.
-                        setSpeed(item.speed)
-                        setBassBoost(item.bassBoost)
+                        // Сохранённые slowed/sped up/bass/эффекты применяются строго для этого трека.
+                        applyAudioParameters(
+                            sp = item.speed,
+                            bb = item.bassBoost,
+                            cr = item.crush,
+                            ps = item.pitchSemi,
+                            ns = item.noteShiftSeed,
+                        )
                         pushNextResolved(index)
                     }
                 }

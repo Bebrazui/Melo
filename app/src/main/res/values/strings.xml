@@ -556,4 +556,8 @@
     <string name="pp_s7_p1">We may update this Policy. The latest version is always available in the app; the update date is shown above.</string>
     <string name="pp_s8_title">8. Contact</string>
     <string name="pp_s8_p1">For any privacy-related questions: %1$s.</string>
+    <string name="fx_for_this_track">Only for this track</string>
+    <string name="fx_slowed_tune_title">Slow down</string>
+    <string name="fx_speed_tune_title">Speed up</string>
+    <string name="fx_reset_speed">Reset 1.00x</string>
 </resources>
