@@ -356,6 +356,7 @@ internal fun ExpressiveSpeedButtonGroup(
                         2,
                     ),
                 )
+                val viewConfig = androidx.compose.ui.platform.LocalViewConfiguration.current
                 buttons.forEach { (label, icon, index) ->
                     val targetSpeed = speeds[index]
                     val isChecked = when (index) {
@@ -363,38 +364,49 @@ internal fun ExpressiveSpeedButtonGroup(
                         1 -> kotlin.math.abs(speed - 1.0f) <= 0.015f
                         else -> speed > 1.015f
                     }
-                    Surface(
-                        shape = CircleShape,
-                        color = if (isChecked) activeColor else speedColorScheme.surfaceContainer,
-                        contentColor = if (isChecked) activeOnColor else speedColorScheme.onSurface,
-                        border = if (isChecked) null else androidx.compose.foundation.BorderStroke(1.dp, speedColorScheme.outline),
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(CircleShape)
-                            .combinedClickable(
-                                onClick = {
-                                    ClickFeedback.play()
-                                    onSetSpeed(targetSpeed)
-                                },
-                                onLongClick = when (index) {
-                                    0 -> {
-                                        {
+                    val interactionSource = remember { MutableInteractionSource() }
+                    val pressScope = rememberCoroutineScope()
+                    var longPressed by remember { mutableStateOf(false) }
+
+                    if (index == 0 || index == 2) {
+                        LaunchedEffect(interactionSource) {
+                            var pressJob: kotlinx.coroutines.Job? = null
+                            interactionSource.interactions.collect { interaction ->
+                                when (interaction) {
+                                    is androidx.compose.foundation.interaction.PressInteraction.Press -> {
+                                        longPressed = false
+                                        pressJob?.cancel()
+                                        pressJob = pressScope.launch {
+                                            kotlinx.coroutines.delay(viewConfig.longPressTimeoutMillis)
+                                            longPressed = true
                                             haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                                            onLongPressSlowed()
+                                            if (index == 0) onLongPressSlowed() else onLongPressSpeed()
                                         }
                                     }
-                                    2 -> {
-                                        {
-                                            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                                            onLongPressSpeed()
-                                        }
+                                    is androidx.compose.foundation.interaction.PressInteraction.Release,
+                                    is androidx.compose.foundation.interaction.PressInteraction.Cancel -> {
+                                        pressJob?.cancel()
                                     }
-                                    else -> null
-                                },
-                            ),
+                                }
+                            }
+                        }
+                    }
+
+                    ToggleButton(
+                        checked = isChecked,
+                        onCheckedChange = {
+                            if (longPressed) {
+                                longPressed = false
+                            } else {
+                                ClickFeedback.play()
+                                onSetSpeed(targetSpeed)
+                            }
+                        },
+                        interactionSource = interactionSource,
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 2.dp, vertical = 6.dp),
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center,
                         ) {
@@ -588,6 +600,8 @@ internal fun SpeedFineTuneBottomSheet(
 internal fun AudioFxBottomSheet(
     bassBoost: Boolean,
     onSetBassBoost: (Boolean) -> Unit,
+    bassStrength: Int = 85,
+    onSetBassStrength: (Int) -> Unit = {},
     crushAmount: Float,
     onSetCrush: (Float) -> Unit,
     pitchSemi: Float,
@@ -649,43 +663,57 @@ internal fun AudioFxBottomSheet(
 
             Spacer(Modifier.height(16.dp))
 
-            // 1. Басс-буст (Monster Bass Boost)
-            // 1. Усиление басов (Bass Boost)
+            // 1. Усиление басов (Bass Boost) + сила для этого трека
             Surface(
                 shape = RoundedCornerShape(20.dp),
                 color = if (isDark) cs.surfaceContainer else cs.surfaceContainerLow,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Row(
-                    modifier = Modifier.padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.GraphicEq,
-                        contentDescription = null,
-                        tint = if (bassBoost) cs.primary else subColor,
-                        modifier = Modifier.size(24.dp),
-                    )
-                    Spacer(Modifier.width(14.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            androidx.compose.ui.res.stringResource(com.melo.music.R.string.fx_bass_boost),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = titleColor,
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.GraphicEq,
+                            contentDescription = null,
+                            tint = if (bassBoost) cs.primary else subColor,
+                            modifier = Modifier.size(24.dp),
                         )
+                        Spacer(Modifier.width(14.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                androidx.compose.ui.res.stringResource(com.melo.music.R.string.fx_bass_boost),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = titleColor,
+                            )
+                            Text(
+                                androidx.compose.ui.res.stringResource(com.melo.music.R.string.fx_bass_boost_sub),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = subColor,
+                            )
+                        }
                         Text(
-                            androidx.compose.ui.res.stringResource(com.melo.music.R.string.fx_bass_boost_sub),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = subColor,
+                            text = "${bassStrength}%",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = if (bassBoost) cs.primary else subColor,
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Switch(
+                            checked = bassBoost,
+                            onCheckedChange = {
+                                ClickFeedback.play()
+                                onSetBassBoost(it)
+                            },
                         )
                     }
-                    Switch(
-                        checked = bassBoost,
-                        onCheckedChange = {
-                            ClickFeedback.play()
-                            onSetBassBoost(it)
-                        },
+                    Spacer(Modifier.height(8.dp))
+                    Slider(
+                        value = bassStrength.toFloat(),
+                        onValueChange = { onSetBassStrength(it.toInt()) },
+                        valueRange = 10f..100f,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }

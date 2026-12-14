@@ -301,6 +301,8 @@ internal fun FullPlayer(
     onSetSpeed: (Float) -> Unit,
     bassBoost: Boolean,
     onSetBassBoost: (Boolean) -> Unit,
+    bassStrength: Int = 85,
+    onSetBassStrength: (Int) -> Unit = {},
     crushAmount: Float,
     onSetCrush: (Float) -> Unit,
     pitchSemi: Float,
@@ -1945,6 +1947,8 @@ internal fun FullPlayer(
             AudioFxBottomSheet(
                 bassBoost = bassBoost,
                 onSetBassBoost = onSetBassBoost,
+                bassStrength = bassStrength,
+                onSetBassStrength = onSetBassStrength,
                 crushAmount = crushAmount,
                 onSetCrush = onSetCrush,
                 pitchSemi = pitchSemi,

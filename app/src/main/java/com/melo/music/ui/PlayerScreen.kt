@@ -467,6 +467,7 @@ fun PlayerScreen(
 
     var speed by rememberSaveable { mutableFloatStateOf(1f) }
     var isBassBoost by rememberSaveable { mutableStateOf(false) }
+    var bassStrength by rememberSaveable { mutableIntStateOf(85) }
     var crushAmount by rememberSaveable { mutableFloatStateOf(0f) }
     var pitchSemi by rememberSaveable { mutableFloatStateOf(0f) }
     var noteShiftSeed by rememberSaveable { mutableLongStateOf(0L) }
@@ -474,12 +475,15 @@ fun PlayerScreen(
     fun applyAudioParameters(
         sp: Float = speed,
         bb: Boolean = isBassBoost,
+        bStrength: Int = bassStrength,
         cr: Float = crushAmount,
         ps: Float = pitchSemi,
         ns: Long = noteShiftSeed,
     ) {
+        val clampedStrength = bStrength.coerceIn(10, 100)
         speed = sp
         isBassBoost = bb
+        bassStrength = clampedStrength
         crushAmount = cr
         pitchSemi = ps
         noteShiftSeed = ns
@@ -489,13 +493,14 @@ fun PlayerScreen(
         playerProvider()?.playbackParameters = PlaybackParameters(sp, totalPitch)
         com.melo.music.playback.PlaybackService.playbackSpeed = sp
 
-        EqualizerManager.setBassBoostEnabled(bb)
+        EqualizerManager.applyTrackBassBoost(bb, clampedStrength)
         EqualizerManager.setCrushAmount(cr)
         EqualizerManager.setNoteShiftSeed(ns)
 
         val updated = nowPlaying?.copy(
             speed = sp,
             bassBoost = bb,
+            bassStrength = clampedStrength,
             crush = cr,
             pitchSemi = ps,
             noteShiftSeed = ns,
@@ -516,6 +521,10 @@ fun PlayerScreen(
         applyAudioParameters(bb = value)
     }
 
+    fun setBassStrength(value: Int) {
+        applyAudioParameters(bb = true, bStrength = value)
+    }
+
     fun setCrush(value: Float) {
         applyAudioParameters(cr = value)
     }
@@ -530,7 +539,7 @@ fun PlayerScreen(
     }
 
     fun resetAudioFx() {
-        applyAudioParameters(bb = false, cr = 0f, ps = 0f, ns = 0L)
+        applyAudioParameters(bb = false, bStrength = 85, cr = 0f, ps = 0f, ns = 0L)
     }
 
     // Применяем скорость/тон, басс-буст и эффекты САМОГО трека при смене трека или переподключении плеера.
@@ -538,6 +547,7 @@ fun PlayerScreen(
         nowPlaying?.url,
         nowPlaying?.speed,
         nowPlaying?.bassBoost,
+        nowPlaying?.bassStrength,
         nowPlaying?.crush,
         nowPlaying?.pitchSemi,
         nowPlaying?.noteShiftSeed,
@@ -547,6 +557,7 @@ fun PlayerScreen(
             applyAudioParameters(
                 sp = nowPlaying?.speed ?: 1f,
                 bb = nowPlaying?.bassBoost ?: false,
+                bStrength = nowPlaying?.bassStrength ?: 85,
                 cr = nowPlaying?.crush ?: 0f,
                 ps = nowPlaying?.pitchSemi ?: 0f,
                 ns = nowPlaying?.noteShiftSeed ?: 0L,
@@ -807,6 +818,7 @@ fun PlayerScreen(
                         applyAudioParameters(
                             sp = item.speed,
                             bb = item.bassBoost,
+                            bStrength = item.bassStrength,
                             cr = item.crush,
                             ps = item.pitchSemi,
                             ns = item.noteShiftSeed,
@@ -1458,6 +1470,8 @@ fun PlayerScreen(
                     onSetSpeed = { setSpeed(it) },
                     bassBoost = isBassBoost,
                     onSetBassBoost = { setBassBoost(it) },
+                    bassStrength = bassStrength,
+                    onSetBassStrength = { setBassStrength(it) },
                     crushAmount = crushAmount,
                     onSetCrush = { setCrush(it) },
                     pitchSemi = pitchSemi,

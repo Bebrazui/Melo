@@ -259,6 +259,25 @@ object EqualizerManager {
         prefs?.edit()?.putInt(KEY_BASS_BOOST_STRENGTH, s)?.apply()
     }
 
+    /** Применяет басс-буст и его силу только для текущего трека, не перезаписывая глобальные настройки. */
+    @Synchronized
+    fun applyTrackBassBoost(enabled: Boolean, strength: Int) {
+        val s = strength.coerceIn(10, 100)
+        val factor = (s / 100f).coerceIn(0.1f, 1.0f)
+        bassBoost?.let {
+            runCatching {
+                if (enabled && it.strengthSupported) {
+                    it.setStrength((1000 * factor).toInt().toShort())
+                }
+                it.enabled = enabled
+            }
+        }
+        for (d in dspProcessors) {
+            d.bassBoostEnabled = enabled
+            d.bassBoostStrength = factor
+        }
+    }
+
     @Synchronized
     fun setCrushAmount(amount: Float) {
         val clamped = amount.coerceIn(0f, 1f)

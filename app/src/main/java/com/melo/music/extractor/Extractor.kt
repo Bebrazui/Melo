@@ -59,6 +59,8 @@ data class TrackItem(
     val viewCount: Long = 0,
     /** Басс-буст для трека. */
     val bassBoost: Boolean = false,
+    /** Сила басс-буста для трека (10..100). */
+    val bassStrength: Int = 85,
     /** Ухудшение качества (Bitcrush/Degrader) 0.0f .. 1.0f (0 = выкл). */
     val crush: Float = 0f,
     /** Сдвиг тональности в полутонах (например -12 .. +12 semitones; 0 = оригинал). */
